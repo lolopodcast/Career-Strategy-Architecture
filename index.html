@@ -1,0 +1,2254 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSA · Career Strategy Architecture (PMCS-EMI)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: { extend: { fontFamily: { sans: ['Inter','sans-serif'], serif: ['Merriweather','serif'] } } }
+}
+</script>
+<style>
+  html, body { overflow-x: hidden; }
+  body { font-family: 'Inter', sans-serif; }
+  body { -webkit-user-select: none; user-select: none; }
+  /* 教學內容區可選取（讓學生查單字、做筆記） */
+  main, main *, .selectable, .selectable * { -webkit-user-select: text; user-select: text; }
+  /* UI 裝飾不可選取 */
+  header, footer, button, [role="button"], .ui-decoration { -webkit-user-select: none !important; user-select: none !important; }
+  input, textarea, select { -webkit-user-select: text !important; user-select: text !important; }
+
+  ::selection { background:#004030; color:#fff; }
+  .dark ::selection { background:#D8C3A5; color:#004030; }
+
+  @keyframes fadeInUp { from{opacity:0;transform:translateY(15px)} to{opacity:1;transform:translateY(0)} }
+  .animate-fade-in { animation: fadeInUp 0.5s ease-out forwards; }
+  .perspective { perspective: 1000px; }
+  .transform-style-3d { transform-style: preserve-3d; }
+  .backface-hidden { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .rotate-y-180 { transform: rotateY(180deg); }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+  .dark ::-webkit-scrollbar-thumb { background: #475569; }
+
+  /* 版權提示 toast */
+  .copyright-toast {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    background: rgba(0,64,48,0.95); color: #D8C3A5;
+    padding: 14px 24px; border-radius: 12px; font-size: 14px; font-weight: 600;
+    z-index: 9999; box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+    animation: fadeInUp 0.3s ease-out;
+    pointer-events: none;
+  }
+  img, svg { -webkit-user-drag: none; }
+</style>
+</head>
+<body class="bg-[#f4f4f4] dark:bg-[#121212] text-slate-800 dark:text-slate-200">
+
+<!-- ============== 前端防禦機制 ============== -->
+<script>
+(function(){
+  // 1. Domain Lock
+  var ALLOWED = ['lolopodcast.github.io','localhost','127.0.0.1'];
+  var REDIRECT = 'https://www.ibs.ncnu.edu.tw/index.php/faculty/tenured-professor/299-smlo';
+  var host = location.hostname;
+  var ok = ALLOWED.some(function(d){ return host === d || host.endsWith('.'+d) || host === ''; });
+  if (!ok && location.protocol !== 'file:') {
+    document.body.innerHTML = '<div style="text-align:center;padding:60px;font-family:sans-serif;color:#004030"><h1>Access Denied</h1><p>This resource is not authorised on this domain.</p></div>';
+    setTimeout(function(){ location.href = REDIRECT; }, 3000);
+    return;
+  }
+  // 2. Iframe Busting
+  if (window.self !== window.top) {
+    try { window.top.location.href = window.self.location.href; }
+    catch(e) { document.body.innerHTML = '<div style="text-align:center;padding:60px;font-family:sans-serif;color:#004030"><h1>Frame Blocked</h1><p>This content cannot be embedded.</p></div>'; }
+  }
+  // 3. 版權提示 toast
+  var COPYRIGHT_MSG = 'Intellectual Property of Prof. Shihmin Lo';
+  var toastTimer = null;
+  window.__showCopyrightToast = function(){
+    var existing = document.querySelector('.copyright-toast');
+    if (existing) existing.remove();
+    var toast = document.createElement('div');
+    toast.className = 'copyright-toast';
+    toast.textContent = COPYRIGHT_MSG;
+    document.body.appendChild(toast);
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toast.remove(); }, 2000);
+  };
+  // 4. 智慧型右鍵
+  document.addEventListener('contextmenu', function(e){
+    var sel = window.getSelection().toString().trim();
+    var isImage = e.target.tagName === 'IMG' || (e.target.closest && e.target.closest('svg'));
+    if (sel.length > 0) return true;
+    if (isImage) { e.preventDefault(); window.__showCopyrightToast(); return; }
+    e.preventDefault(); window.__showCopyrightToast();
+  });
+  // 5. 快捷鍵攔截（保留 Ctrl+P, Ctrl+S）
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'F12') { e.preventDefault(); window.__showCopyrightToast(); return; }
+    if (e.ctrlKey && e.key && e.key.toLowerCase() === 'u') { e.preventDefault(); window.__showCopyrightToast(); return; }
+    if (e.ctrlKey && e.shiftKey && e.key && ['i','j','c'].includes(e.key.toLowerCase())) { e.preventDefault(); window.__showCopyrightToast(); return; }
+  });
+  // 6. 圖片拖曳攔截
+  document.addEventListener('dragstart', function(e){
+    if (e.target.tagName === 'IMG' || (e.target.closest && e.target.closest('svg'))) e.preventDefault();
+  });
+})();
+</script>
+
+<div id="root"></div>
+
+<script type="text/babel" data-presets="env,react">
+const { useState, useEffect, useRef, useMemo } = React;
+
+// ============== 答案混淆層 ==============
+const _SALT = 'CSA2026';
+const _e = (s, n) => {
+  const p = s + ':' + n;
+  let r = '';
+  for (let i = 0; i < p.length; i++) r += String.fromCharCode(p.charCodeAt(i) ^ ((i + 7) * 3 & 0xFF));
+  return btoa(r);
+};
+const _d = (token) => {
+  const decoded = atob(token);
+  let r = '';
+  for (let i = 0; i < decoded.length; i++) r += String.fromCharCode(decoded.charCodeAt(i) ^ ((i + 7) * 3 & 0xFF));
+  return parseInt(r.split(':')[1], 10);
+};
+const _A0 = _e(_SALT, 0), _A1 = _e(_SALT, 1), _A2 = _e(_SALT, 2), _A3 = _e(_SALT, 3);
+
+// ============== 動態項次 ==============
+const NUM_LEARN = 5;
+const TOTAL = 1 + NUM_LEARN + 3;
+const IDX_LAB = NUM_LEARN + 1;
+const IDX_RES = NUM_LEARN + 2;
+const IDX_ANA = NUM_LEARN + 3;
+
+// ============== 輸入驗證 ==============
+const sanitizeStudentId = (v) => v.replace(/[^0-9]/g, '').slice(0, 12);
+const sanitizeName = (v) => v.replace(/[<>"'&\\]/g, '').slice(0, 50);
+const sanitizeText = (v) => v.replace(/[<>"'&\\]/g, '').slice(0, 30);
+
+// ============== Icon 元件 ==============
+const Icon = ({path, size=20, ...props}) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...props}>{path}</svg>
+);
+const IconBookOpen = (p) => <Icon {...p} path={<><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></>}/>;
+const IconAlertTriangle = (p) => <Icon {...p} path={<><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></>}/>;
+const IconCheckCircle = (p) => <Icon {...p} path={<><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></>}/>;
+const IconGlobe = (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></>}/>;
+const IconChevronRight = (p) => <Icon {...p} path={<polyline points="9 18 15 12 9 6"/>}/>;
+const IconChevronUp = (p) => <Icon {...p} path={<polyline points="18 15 12 9 6 15"/>}/>;
+const IconMenu = (p) => <Icon {...p} path={<><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></>}/>;
+const IconX = (p) => <Icon {...p} path={<><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>}/>;
+const IconMoon = (p) => <Icon {...p} path={<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>}/>;
+const IconSun = (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></>}/>;
+const IconPlay = (p) => <Icon {...p} path={<polygon points="5 3 19 12 5 21 5 3"/>}/>;
+const IconPause = (p) => <Icon {...p} path={<><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></>}/>;
+const IconSquare = (p) => <Icon {...p} path={<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>}/>;
+const IconArrowRight = (p) => <Icon {...p} path={<><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></>}/>;
+const IconActivity = (p) => <Icon {...p} path={<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>}/>;
+const IconCpu = (p) => <Icon {...p} path={<><rect x="4" y="4" width="16" height="16" rx="2" ry="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></>}/>;
+const IconTrendingUp = (p) => <Icon {...p} path={<><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></>}/>;
+const IconLayers = (p) => <Icon {...p} path={<><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></>}/>;
+const IconFlag = (p) => <Icon {...p} path={<><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></>}/>;
+const IconZap = (p) => <Icon {...p} path={<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>}/>;
+const IconFlask = (p) => <Icon {...p} path={<><path d="M9 2v6L4 18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2L15 8V2"/><line x1="9" y1="2" x2="15" y2="2"/></>}/>;
+const IconHome = (p) => <Icon {...p} path={<><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></>}/>;
+const IconBriefcase = (p) => <Icon {...p} path={<><rect x="2" y="7" width="20" height="14" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></>}/>;
+const IconUsers = (p) => <Icon {...p} path={<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>}/>;
+const IconTarget = (p) => <Icon {...p} path={<><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></>}/>;
+
+// ============== 雙語 Dictionary ==============
+const dict = {
+  zh: {
+    brand: "CSA",
+    title: "職涯策略架構：從職能到 AI 時代產業對齊",
+    subtitle: "PMCS-EMI · Career Strategy Architecture",
+
+    nav_modules: "單元目錄", nav_prev: "上一單元", nav_next: "下一單元", nav_home: "首頁",
+    key_terms: "關鍵專有名詞", flip_prompt: "點擊翻轉",
+    flip_status: "已讀 {read} / 已顯示 {shown} / 總計 {total}",
+    flip_next: "下一組", flip_retry: "重新開始",
+    audio_read: "語音導覽",
+    quiz_title: "模組知識檢定",
+    quiz_status: "答對 {correct} / 已答 {answered} / 總計 {total}",
+    quiz_next: "下一組", quiz_retry: "重新測驗",
+    submit: "提交答案",
+    score: "得分", correct: "正確", incorrect: "錯誤", explanation: "解析",
+    overview_label: "Overview 概述",
+    highlights_label: "Highlights 重點",
+    deep_dive_label: "Deep Dive 深入解析",
+    wrapup_label: "Wrap-up 總結",
+
+    // Analytics
+    analytics_title: "學習歷程分析",
+    analytics_desc: "追蹤您在本課程的學習表現，識別弱點並匯出 CSV 紀錄。",
+    analytics_form_title: "學員基本資料",
+    analytics_group: "組別", analytics_group_select: "請選擇", analytics_dept: "系級",
+    analytics_dept_ph: "例：IBS3",
+    analytics_id: "學號", analytics_id_ph: "例：113212599",
+    analytics_name_en: "英文姓名", analytics_name_en_ph: "例：Shihmin Lo",
+    analytics_name_zh: "中文姓名", analytics_name_zh_ph: "例：王阿吉",
+    analytics_export_csv: "匯出 CSV 歷程記錄",
+    analytics_fill_required: "請填寫完整資訊以解鎖匯出",
+    analytics_refresh_prompt: "是否刷新紀錄儲存？",
+    group_options: ["G1","G2","G3","G4","G5","G6","G7","G8","G9","G10","G11","G12","Others"],
+    analytics_total_time: "總學習時間", analytics_total_clicks: "總互動點擊",
+    analytics_overall_acc: "總體測驗答對率",
+    analytics_card_usage: "學習卡使用率",
+    analytics_module: "模組", analytics_time: "停留時間",
+    analytics_clicks: "點擊次數", analytics_acc: "答對率",
+    analytics_correct_ans_total: "答對 / 已填答 / 總題數",
+    analytics_cards_read_total: "已讀 / 總卡數",
+    analytics_no_data: "尚未測驗", analytics_sec: "秒", analytics_times: "次",
+    analytics_progress_title: "整體學習進度",
+    analytics_progress_visited: "已瀏覽", analytics_progress_not_visited: "未瀏覽",
+    analytics_progress_quiz_done: "已測驗",
+    analytics_wp_title: "弱點分析與複習建議",
+    analytics_wp_incorrect: "答錯題目：",
+    analytics_wp_goto: "→ 前往複習此模組",
+    analytics_wp_allpass: "所有已測驗模組答對率均達 75% 以上，表現優異！",
+    analytics_wp_no_data: "尚未作答任何測驗，請先完成至少一個模組的小測驗，再回來查看弱點分析。",
+    analytics_wp_saved: "💾 學習歷程已自動儲存於本機瀏覽器",
+    analytics_wp_clear: "🗑 清除歷程",
+    analytics_wp_clear_confirm: "確定要清除所有學習歷程資料嗎？此操作無法復原。",
+    analytics_wp_tts_intro: "以下是您的弱點分析。",
+    analytics_wp_tts_module: "模組：{name}，答對率 {acc}%，建議複習。",
+    analytics_wp_tts_allpass: "恭喜！所有已測驗模組答對率均達 75% 以上。",
+
+    // ============== M0 執行概要 ==============
+    m0_nav: "0. 執行概要",
+    m0_title: "職涯策略架構：從職能根基到 AI 時代產業對齊",
+    m0_intro: "職涯不是「找到一份工作」這麼簡單，而是一場橫跨二十年以上的策略佈局。本課程以 PMCS-EMI 手寫筆記為藍本，將職涯規劃拆解為一張可操作的架構圖：以「職能 = 知識、技能、態度」為地基，往上延伸出產業、公司、部門、職務、職能五層的就業市場結構，再對接 AI 時代下的兩大成長引擎——電動載具與高效能運算/資料中心。學員將學會以策略思維權衡「為熱情工作」與「為生計工作」的兩難，理解 Talent 與 Labor 的本質差異（月薪四萬以上 vs. 時薪一百九十六元），並掌握 PM 與 PjM 兩條職涯路徑的差異定位。透過五個學習模組、互動實驗室、關鍵詞翻轉卡與知識檢定，您將建立一套自己的職涯策略地圖，找到知識、技能、態度與產業趨勢的最大交集。",
+    m0_why: "為什麼職涯策略架構重要？",
+    m0_why_desc: "在台灣大專畢業生平均起薪停滯、AI 浪潮重塑職場結構的當下，沒有策略的職涯選擇等同於漂流。架構思維能讓您把零散的選擇（修哪門課、實習去哪裡、第一份工作怎麼挑）整合成一條有方向的成長路徑。",
+    m0_modules: [
+      { num: "01", title: "策略本質與權衡", desc: "為熱情 vs. 為生計的平衡，職涯不是一份工作而是持續演化。" },
+      { num: "02", title: "職能根基 K/S/A", desc: "Talent 與 Labor 的分水嶺，從時薪族躍升為月薪族的關鍵。" },
+      { num: "03", title: "就業市場結構", desc: "產業 → 公司 → 部門（產銷人發財）→ 職務 → 職能的五層結構。" },
+      { num: "04", title: "PM 與 PjM 路徑", desc: "並非資深 vs. 入門 — Product / Program / Procurement / Production 各有完整職涯階梯。" },
+      { num: "05", title: "AI 時代產業對齊", desc: "AES-KY 案例：LEV 與 BBU 雙引擎，受 AI 資料中心拉動。" }
+    ],
+    m0_stats: [
+      { val: "5", label: "核心學習模組" },
+      { val: "4+", label: "互動實驗室" },
+      { val: "20+", label: "關鍵專有名詞" },
+      { val: "20+", label: "知識檢定題目" }
+    ],
+    m0_start: "開始學習 →",
+
+    // ============== M1 策略本質與權衡 ==============
+    m1_nav: "1. 策略本質與權衡",
+    m1_title: "Career Strategy：以策略思維面對職涯權衡",
+    m1_overview: "職涯策略不是抽象口號，而是面對兩個拉扯時你選擇的明確方向：為了賺錢餬口 vs. 為了熱情自我實現。",
+    m1_highlights: ["策略 = 方向 + 對齊", "Trade-off：熱情 vs. 生計", "職涯 ≠ 一份工作", "持續演化與個人發展"],
+    m1_p1: "策略的本質是「在資源有限的情境下，做出有方向、有取捨的選擇」。職涯策略亦然。它不只是回答「我要做什麼工作」，而是回答「我未來十年要把時間、精力、學習資源投注在哪些方向，並接受捨棄哪些可能性」。沒有策略的職涯，往往會被外部機會牽著跑——朋友找你去新創、家人勸你考公務員、學長姐推薦科技業——每一個機會都聽起來合理，但拼湊起來卻不是任何一條完整的路。",
+    m1_p2: "PMCS-EMI 課程強調的核心權衡，是「Balance for your passion」與「Making work for a living」之間的張力。前者意味著你願意為了喜愛的事業承受較低薪水、較長學習曲線；後者則意味著你優先選擇能支付帳單、累積資本的工作。兩者沒有對錯，但策略要求你誠實面對：在人生的不同階段，這兩個目標的權重是會變動的——畢業初期可能偏向「為生計」累積資本，三十歲後可能逐步偏向「為熱情」深耕。",
+    m1_p3: "職涯策略的實踐必須對齊三件事：你的專業（profession）、教育與訓練（education & training）、個人興趣（interests）。當這三者交集越大，你的工作滿意度與長期績效就越高。最關鍵的提醒是：「Career is not only a job, it's an evolution and personal development」——職涯不是一份工作，而是一段持續演化、累積複利的個人發展旅程。每一個職位、每一次轉職、每一次學習，都是這條長線上的一個節點。",
+    m1_wrapup: "策略 = 方向 × 對齊 × 取捨。在熱情與生計的兩端找到動態平衡點，並接受這個平衡點會隨人生階段移動。把每一次工作選擇放回二十年的長線中檢視，才能避免被短期誘惑或恐懼綁架。",
+    m1_terms: [
+      { front: "Career Strategy", back: "職涯策略：在資源有限下，對未來十年以上的職業發展所做的有方向、有取捨的選擇集合。" },
+      { front: "Trade-off", back: "權衡取捨：在「為熱情工作」與「為生計工作」兩個目標之間做出明確優先順序的決策過程。" },
+      { front: "Alignment", back: "對齊：將個人專業、教育訓練、興趣三者調整至最大交集，提升長期工作滿意度與績效。" },
+      { front: "Evolution", back: "演化：職涯被視為一段持續累積、不斷進化的個人發展旅程，而非單一靜態的工作。" },
+      { front: "Guiding Principle", back: "指導原則：策略落實為日常的任務選擇與決策標準，是 Σ Tasks/Decisions 的累積。" },
+      { front: "Course of Action", back: "行動方針：依據策略原則展開的具體行動序列，連接抽象方向與每日工作。" }
+    ],
+    m1_q: [
+      { q: "下列關於「職涯策略」的描述，何者最符合課程定義？", opts: ["找到一份高薪工作", "在資源有限下做出有方向、有取捨的選擇集合", "盡快累積百萬存款", "通過所有專業證照"], ans: _A1, exp: "職涯策略強調「方向 + 對齊 + 取捨」三要素，不等同於單一目標。" },
+      { q: "「Balance for your passion」與「Making work for a living」之間的關係，最佳描述為？", opts: ["前者永遠優於後者", "兩者只能擇一", "兩者是動態權衡，比重隨人生階段移動", "兩者本質相同"], ans: _A2, exp: "課程強調這是 trade-off，且權重會隨階段變動，年輕時可能偏向生計累積資本，中年後逐步偏向熱情。" },
+      { q: "課程主張職涯應對齊哪三件事以擴大交集？", opts: ["薪水、福利、地點", "專業（Profession）、教育訓練、興趣", "公司規模、產業熱度、職稱", "家人期望、朋友建議、社會評價"], ans: _A1, exp: "Profession、Education & Training、Interests 三者的交集越大，長期績效與滿意度越高。" },
+      { q: "「Career is not only a job, it's an evolution」這句話的策略含義是？", opts: ["每年都要換工作才能進步", "職涯應視為持續演化的長期發展，而非單一靜態工作", "工作越多越好", "只看當下不需規劃"], ans: _A1, exp: "職涯是長期累積的演化旅程，每個職位都是長線上的節點，需以複利思維累積。" }
+    ],
+
+    // ============== M2 職能根基 K/S/A ==============
+    m2_nav: "2. 職能根基 K/S/A",
+    m2_title: "Competence Foundation：Talent 與 Labor 的分水嶺",
+    m2_overview: "職能 = f(Knowledge, Skills, Attitude)。這條公式決定你是「按時計酬的勞工」還是「按月領薪的人才」。",
+    m2_highlights: ["Competence = f(K, S, A)", "Talent ≥ NT$40,000/月", "Labor ≈ NT$196/小時", "18–24 歲：投資自己的黃金期"],
+    m2_p1: "課程的職能公式是 Competence = f(Knowledge, Skills, Attitude)。Knowledge 是你的專業知識儲備（理論、概念、產業常識）；Skills 是你能實際執行的能力（程式、語言、溝通、數據分析）；Attitude 則是面對工作時的態度、責任感、學習意願。三者缺一不可——只有知識而無技能，是書本上的學者；只有技能而無態度，是高薪流動工；三者俱全，才能形成市場願意持續溢價的「職能組合」。",
+    m2_p2: "這套職能公式的市場意涵，直接體現在薪資結構上。台灣現行基本工資時薪約 196 元，這是「Labor」的市場價格——可被替代、依工時計酬、議價空間有限。而「Talent」的門檻是月薪四萬元起跳——意味著公司願意為你的職能組合支付固定溢價，因為你能創造的價值超過時薪計算。需要特別說明的是：此處的「月薪四萬」是台灣大學商管科系新鮮人的「平均」起薪參考值，不包含個別產業、公司、地理區域差異，也不含年終獎金、分紅、獎金與各類福利。實際起薪會因產業景氣、公司規模、職務類別、個人 K/S/A 組合而有顯著差異——但無論如何，從 Labor 跨越到 Talent，本質上是用 K/S/A 三者的累積，建立一個難以被快速複製的能力組合。",
+    m2_p3: "十八到二十二歲（大學階段）或延伸到二十四歲（研究所階段）是建立職能根基的黃金期。這段期間的核心任務不是「賺零用錢」，而是有意識地擴張 K/S/A 三個維度：選修能累積知識儲備的課程（K）、參與能磨練實作的專案或實習（S）、培養面對挑戰時的長期態度（A）。錯失這個階段的累積，未來要補回來成本極高，因為時薪族的工作很難給你深度累積 K/S/A 的機會。",
+    m2_wrapup: "K/S/A 不是三選一，而是三者乘積。十八到二十四歲是建立這個乘積的黃金窗口。市場用月薪 vs. 時薪這條線，誠實地分隔 Talent 與 Labor——而你站在哪一邊，由你今天的學習投入決定。",
+    m2_terms: [
+      { front: "Competence", back: "職能：完成特定工作所需的能力組合，課程定義為 f(Knowledge, Skills, Attitude) 三要素的函數。" },
+      { front: "Knowledge (K)", back: "知識：專業領域的理論、概念、產業常識。透過課程、書籍、研究累積。" },
+      { front: "Skills (S)", back: "技能：能實際執行任務的能力，如程式、語言、簡報、數據分析。透過實作累積。" },
+      { front: "Attitude (A)", back: "態度：面對工作的責任感、學習意願、長期承諾。三者中最難量化但決定上限。" },
+      { front: "Talent", back: "人才：擁有市場願意支付月薪溢價（NT$40,000 以上）的職能組合者，能創造超越工時的價值。" },
+      { front: "Labor", back: "勞工：依時薪計酬（約 NT$196/小時）、可被替代性高的工作者，議價空間有限。" }
+    ],
+    m2_q: [
+      { q: "課程中 Competence 的定義公式為何？", opts: ["f(Skills, Salary, Age)", "f(Knowledge, Skills, Attitude)", "f(Education, Experience, Network)", "f(IQ, EQ, AQ)"], ans: _A1, exp: "Competence = f(K, S, A)，分別為知識、技能、態度三要素。" },
+      { q: "Talent 與 Labor 的關鍵分水嶺是？", opts: ["學歷高低", "月薪 NT$40,000 vs. 時薪 NT$196 的薪資結構", "公司規模", "工作年資"], ans: _A1, exp: "課程明確以薪資結構區分：時薪計酬（Labor）vs. 月薪溢價（Talent），背後是職能組合的差異。" },
+      { q: "K/S/A 三者中，最難量化但決定能力上限的是？", opts: ["Knowledge", "Skills", "Attitude", "Salary"], ans: _A2, exp: "Attitude（態度）最難測量，但對長期成就的影響最深，是知識與技能能否持續累積的關鍵。" },
+      { q: "為什麼十八到二十四歲是建立職能的黃金期？", opts: ["因為這時最有體力", "因為這段期間的核心任務是有意識地擴張 K/S/A，且時薪族工作難以提供深度累積機會", "因為這時最容易找到工作", "因為這時可以多賺零用錢"], ans: _A1, exp: "大學到研究所階段是有計劃投資 K/S/A 的最佳窗口，錯失後補救成本極高。" }
+    ],
+
+    // ============== M3 就業市場結構 ==============
+    m3_nav: "3. 就業市場結構",
+    m3_title: "Job Market：產業 → 公司 → 部門 → 職務 → 職能",
+    m3_overview: "就業市場不是一團迷霧，而是有清楚層級的階層結構。看懂結構，才能精準定位自己。",
+    m3_highlights: ["Industry = Σ Companies", "Company = Σ Departments（產銷人發財）", "Department = Σ Jobs (JD)", "Job = Σ Competencies"],
+    m3_p1: "就業市場有一個清楚的階層結構，從上到下依序是：Industry（產業）→ Σ Companies（公司集合）→ Σ Departments（部門集合）→ Σ Jobs (Job Description, 職務說明書)→ Σ Competencies（職能集合）。理解這個結構的價值在於：當你說「我想進科技業」時，這只是頂層描述；真正的求職決策，要一路下鑽到「我要進台積電的研發部，擔任製程整合工程師，需要哪些 K/S/A」這個顆粒度。",
+    m3_p2: "Departments 在台灣商管教育中常被概括為「產、銷、人、發、財」五大功能：產（Production，生產製造）、銷（Sales & Marketing，銷售行銷）、人（HR，人力資源）、發（R&D，研究發展）、財（Finance & Accounting，財務會計）。每家公司不論規模，都會由這五個功能組合而成；中小企業可能由少數人兼任多功能，大企業則細分到每個功能下都有十幾個部門。理解產銷人發財的分工，能幫你判斷自己的職能組合最適合落在哪個功能、哪個部門。",
+    m3_p3: "Job Description（職務說明書，簡稱 JD）是這個結構中最關鍵的文件。一份完整的 JD 會列出：職務名稱、工作內容、所需資歷、所需 K/S/A 組合、薪資範圍。求職的本質，就是把你的 K/S/A 組合，去匹配市場上各個 JD 所要求的職能組合，找出交集最大的位置。學會閱讀 JD、學會反向用 JD 規劃學習路徑，是職涯策略的核心技能之一。",
+    m3_wrapup: "從產業到職能，五層階層幫你把模糊的「找工作」拆解為精準的職能對位。產銷人發財是公司的功能骨架；JD 是市場與你之間的職能對話文件。看懂這個結構，求職從碰運氣變成可優化的策略賽局。",
+    m3_terms: [
+      { front: "Industry", back: "產業：由提供類似產品或服務的公司集合所組成的經濟領域，是就業市場的最頂層分類。" },
+      { front: "Department", back: "部門：公司內部按功能劃分的組織單位，台灣商管常以產銷人發財概括五大功能。" },
+      { front: "產銷人發財", back: "公司五大功能：產（Production）、銷（Sales & Marketing）、人（HR）、發（R&D）、財（Finance & Accounting）。" },
+      { front: "Job Description (JD)", back: "職務說明書：列出職務名稱、工作內容、所需資歷與 K/S/A 組合、薪資範圍的關鍵求職文件。" },
+      { front: "R&D", back: "Research & Development，研究發展部門，負責新產品、新技術、新製程的開發。" },
+      { front: "Job Hierarchy", back: "職務階層：Industry → Companies → Departments → Jobs → Competencies 的五層結構，是定位職涯的座標系統。" }
+    ],
+    m3_q: [
+      { q: "就業市場由上到下的五層階層結構是？", opts: ["公司 → 產業 → 部門 → 職務 → 職能", "產業 → 公司 → 部門 → 職務 → 職能", "職能 → 職務 → 部門 → 公司 → 產業", "薪資 → 部門 → 公司 → 產業 → 職務"], ans: _A1, exp: "Industry → Companies → Departments → Jobs → Competencies 是課程定義的階層結構。" },
+      { q: "「產銷人發財」分別對應哪五大企業功能？", opts: ["產品/銷售/人脈/發展/財富", "Production/Sales/HR/R&D/Finance", "生產/行銷/人力/開發/會計", "選項 B 與 C 皆正確"], ans: _A3, exp: "產銷人發財即 Production、Sales & Marketing、HR、R&D、Finance & Accounting，是台灣商管的標準功能分類。" },
+      { q: "JD（Job Description）在求職中的核心功能是？", opts: ["公司的廣告文宣", "讓人才把自己的 K/S/A 與市場職能要求對位的關鍵文件", "薪資談判依據", "公司福利清單"], ans: _A1, exp: "JD 是個人職能組合與市場需求對話的橋樑，學會閱讀與反推 JD 是策略性求職技能。" },
+      { q: "下列哪個敘述正確描述 Job 與 Competencies 的關係？", opts: ["Job = 1 個 Competency", "Job 不需要 Competencies", "Job = Σ Competencies（多個職能的組合）", "Competencies 比 Job 更上層"], ans: _A2, exp: "一個職務由多個職能組合而成，這也是為什麼同一職稱在不同公司可能要求差異很大。" }
+    ],
+
+    // ============== M4 PM 與 PjM 路徑 ==============
+    m4_nav: "4. PM 與 PjM 路徑",
+    m4_title: "Career Roles：解構 PM 與 PjM 的多種面貌",
+    m4_overview: "PM 與 PjM 兩個字差一個 j，職責、層級、晉升路徑卻大不相同。理解差異才能正確定位起點。",
+    m4_highlights: ["PM 與 PjM 並非絕對的資深/入門對立", "P 可指 Product、Program、Procurement、Production", "PM 也分 Junior PM / PM Director / CPO 等層級", "起點選擇取決於部門、產業與公司文化"],
+    m4_p1: "Product Manager（PM）與 Project Manager（PjM）這兩個職稱經常被混用，但要先打破一個常見誤解：PM 不必然等於資深、PjM 也不必然等於入門。實務上，不同行業、不同公司、不同部門經常交互使用這兩個職稱，分工方式也各有差異。一般而言，PM 較偏向「定義要做什麼、為什麼要做」的產品策略決策；PjM 較偏向「如何把它做出來、何時交付」的專案執行管控。但「資深 vs. 入門」並不是兩者的本質差別——而是同一個職稱內部就有的層級差異。",
+    m4_p2: "PM 的「P」也不一定指 Product。它可能是：放在行銷、業務或客服/客戶成功部門裡的 Program Manager（專案/方案經理）；採購部門的 Procurement Manager（採購經理）；生產部門的 Production Planner / Production Manager（生產規劃/製造經理）。這些 PM 在組織中的角色與職能組合都各不相同。同樣地，PM 自身也有清楚的層級結構：從 Junior PM（或稱 PM Specialist 產品專員）、Senior PM、Group PM、PM Director（產品總監），一路到最高的 CPO（Chief Product Officer，產品長）。PjM 也一樣，從入門的專案協調員（PCC、Project Coordination and Control）到資深的 Senior PjM、PMO Director 等。",
+    m4_p3: "對社會新鮮人來說，重點不在於「PM 比較好還是 PjM 比較好」，而在於：你進入哪個產業、哪家公司、哪個部門，那裡的 PM/PjM 職稱代表什麼工作內容。同樣是 PM，台積電的 Product Manager、聯發科的 Program Manager、台達電的 Procurement Manager、鴻海的 Production Manager，職涯路徑完全不同。判斷一個職缺是不是適合自己的入門位置，最可靠的方法不是看職稱，而是看 JD（Job Description）的實質職責、彙報對象、跨部門協作面，再對照自己的 K/S/A 組合。無論起點是 PjM 或 Junior PM，五到八年累積領域知識（domain expertise）、商業判斷（business judgment）與領導力（leadership）後，就具備往 Senior PM、PM Director 甚至 CPO 進階的條件。",
+    m4_wrapup: "PM 與 PjM 不是「資深 vs. 入門」的二元對立，而是「策略 vs. 執行」的職能分工，且兩者各自都有從入門到 C-level 的完整層級。對 IBS 學生而言，看懂職稱背後的實質內容（產業、部門、JD），比執著於職稱本身更重要。先用 K/S/A 對照 JD，再用 JD 反推自己該補強的能力，這才是策略性的求職思維。",
+    m4_terms: [
+      { front: "Product Manager (PM)", back: "產品經理：定義產品方向（做什麼、為什麼做）的職能。本身分 Junior PM、Senior PM、Group PM、PM Director、CPO 等層級。" },
+      { front: "Project Manager (PjM)", back: "專案經理：負責專案執行（如何做、何時交付），管控時程、資源與進度。同樣分入門到資深多個層級。" },
+      { front: "PM 的多元面貌", back: "PM 的「P」可指 Product（產品）、Program（行銷/業務/客服部門的方案經理）、Procurement（採購）、Production（生產）等不同部門角色。" },
+      { front: "CPO", back: "Chief Product Officer，產品長：PM 體系中最高階的 C-level 職位，與 CEO、CTO 等並列領導層。" },
+      { front: "PCC", back: "Project Coordination and Control，專案協調管控：PjM 體系中常見的入門職稱，多見於製造業、工程公司。" },
+      { front: "JD 反推法", back: "看 Job Description 的實質職責與彙報對象，比執著職稱更能判斷一個職位是否適合自己；再以 JD 對照 K/S/A 組合決定取捨。" }
+    ],
+    m4_q: [
+      { q: "下列關於 PM 與 PjM 的描述，何者正確？", opts: ["PM 必定是資深、PjM 必定是入門", "兩者主要差別在「策略 vs. 執行」的職能分工，各自都有從入門到 C-level 的完整層級", "PM 比 PjM 薪水高", "PM 與 PjM 完全相同"], ans: _A1, exp: "PM/PjM 並非資深/入門的二元對立，而是策略決策與專案執行的職能分工，且兩個體系自己都分為多個層級。" },
+      { q: "PM 的「P」在不同部門中可能代表下列哪些字？", opts: ["僅 Product 一種", "Product、Program、Procurement、Production 等都可能", "只在採購部門出現", "只用於英文職稱中"], ans: _A1, exp: "PM 的 P 在不同部門指涉不同字：產品經理（Product）、行銷/業務/客服的方案經理（Program）、採購（Procurement）、生產（Production）等。" },
+      { q: "PM 體系內由低到高的層級，下列何者排序正確？", opts: ["CPO → PM Director → Senior PM → Junior PM", "Junior PM (PM Specialist) → Senior PM → PM Director → CPO", "PjM → PM → CEO", "Intern → PM → CFO"], ans: _A1, exp: "PM 自己有完整層級：入門的 Junior PM（PM Specialist）→ Senior PM → Group PM → PM Director → 最高的 CPO（Chief Product Officer）。" },
+      { q: "判斷一個職缺是否適合自己作為入門位置，最可靠的做法是？", opts: ["只看職稱是否光鮮", "看 JD 的實質職責、彙報對象、跨部門協作面，再對照自己的 K/S/A 組合", "看公司規模", "看薪水高低"], ans: _A1, exp: "由於同樣職稱在不同產業/公司/部門意義不同，看 JD（Job Description）反推實質職責、再對照自身 K/S/A，才是策略性的判斷方式。" }
+    ],
+
+    // ============== M5 AI 時代產業對齊 ==============
+    m5_nav: "5. AI 時代產業對齊",
+    m5_title: "AI Age Alignment：AES-KY 案例—LEV 與 BBU 雙引擎",
+    m5_overview: "策略對齊產業趨勢，是放大職涯複利的關鍵。本模組以 AES-KY 為案例，說明一家公司如何同時搭上 LEV 與 AI 資料中心兩條結構性成長浪潮。",
+    m5_highlights: ["AES-KY（6781）：新普 Simplo（6121）旗下子公司", "雙引擎業務：LEV 輕型電動載具 + BBU 資料中心備援電池", "BBU 受惠於 AI 資料中心爆發性需求", "啟示：選對結構性成長賽道，職涯複利會被放大"],
+    m5_p1: "課程點名的市場案例是 AES-KY（台股代號 6781），是新普 Simplo（6121，全球最大筆電電池模組廠）旗下成立於 2020 年的子公司。AES-KY 的策略定位非常清晰：把母公司新普在筆電鋰電池模組累積數十年的研發、製造、品質管理能力，導入兩個非 IT 的高毛利市場——這就是 AES-KY 的雙引擎業務：第一是 LEV（Light Electric Vehicle，輕型電動載具），主攻歐洲電動自行車（E-bike）市場；第二是 BBU（Battery Backup Unit，伺服器備援電池模組），主攻全球資料中心。",
+    m5_p2: "AES-KY 的 BBU 業務之所以爆發，是反過來受到「AI 資料中心興起」這個更大產業浪潮的拉動。傳統資料中心使用鉛酸電池 + UPS（不斷電系統）作為備援；但 AI 資料中心因 GPU 功耗極高、機櫃密度大幅提升，必須升級為鋰電池 BBU 直接配置在伺服器機櫃內——電力轉換效率更高、佔用空間更小。NVIDIA GB200/GB300 等高耗能 AI 伺服器更直接把 BBU 列為標配。這個產業結構性變化讓 AES-KY 從原本以 LEV 為主營（曾佔營收 90%），快速擴張到 BBU 佔比已達七成（2025 年）。",
+    m5_p3: "AES-KY 案例的職涯啟示有三層。第一，AES-KY 股價來到 NT$1,200 左右的水準，反映市場對其雙引擎業務的肯定——其中 BBU 是真正被 AI 浪潮放大的成長動能。第二，公司本身往往不是先看到 AI 浪潮才布局，而是把核心能力（鋰電池模組設計與製造）持續深化，等到產業趨勢來臨時就有條件接住——這就是「能力為本、機會為用」的策略思維。第三，從職涯角度，選擇進入「結構性成長賽道」的公司，個人職涯複利會被產業浪潮放大；反之，逆風航行則需付出加倍努力。對學生而言，AES-KY、新普以及周邊的 BBU 概念股（順達 3211、台達電 2308 等）都是值得研究的台灣案例。",
+    m5_wrapup: "AES-KY 是觀察「策略對齊產業浪潮」的最佳台灣案例：母公司新普累積數十年的鋰電池模組能力，透過子公司同時佈局 LEV 與 BBU 兩條結構性賽道，再讓 AI 資料中心爆發的需求接住 BBU 業務。對 IBS 學生而言，這提示我們：求職時不只看「公司」是不是熱門，更要看它「處在哪條結構性浪潮的什麼位置」、以及「核心能力是否能持續放大」。",
+    m5_terms: [
+      { front: "AES-KY", back: "台股代號 6781，新普 Simplo（6121）旗下成立於 2020 年的子公司，主營高功率鋰電池模組，雙引擎業務涵蓋 LEV 與 BBU。" },
+      { front: "新普 Simplo（6121）", back: "AES-KY 的母公司，全球最大筆電鋰電池模組供應商，長年服務全球前六大筆電品牌。" },
+      { front: "L/EV", back: "Light Electric Vehicle，輕型電動載具，包含電動自行車（E-bike）、電動滑板車（E-scooter）等。AES-KY 主攻歐洲市場，客戶含美利達、巨大等。" },
+      { front: "BBU", back: "Battery Backup Unit，伺服器備援電池模組。AI 資料中心因 GPU 高功耗、機櫃高密度，將傳統 UPS+鉛酸電池升級為機櫃內鋰電池 BBU。" },
+      { front: "AI 資料中心", back: "驅動 BBU 業務爆發的根本原因：GB200/GB300 等高耗能 AI 伺服器將 BBU 列為標配，帶動鋰電池模組需求結構性成長。" },
+      { front: "結構性成長賽道", back: "由產業基本面驅動、長期持續增長的市場領域。對齊這類賽道，個人職涯努力會被產業浪潮放大，反之則事倍功半。" }
+    ],
+    m5_q: [
+      { q: "AES-KY（6781）的母公司是哪一家？", opts: ["日月光投控（3711）", "新普 Simplo（6121），全球最大筆電鋰電池模組供應商", "台積電（2330）", "鴻海（2317）"], ans: _A1, exp: "AES-KY 是新普（6121）於 2020 年成立的子公司，承接母公司的鋰電池模組能力，發展非 IT 高毛利市場。" },
+      { q: "AES-KY 的雙引擎業務是哪兩塊？", opts: ["晶圓代工 + 封裝測試", "LEV 輕型電動載具 + BBU 資料中心備援電池", "手機 + 平板", "雲端服務 + 軟體開發"], ans: _A1, exp: "AES-KY 兩大產品線：LEV（電動自行車等）與 BBU（伺服器備援電池），近年 BBU 因 AI 資料中心爆發而急速擴張。" },
+      { q: "AES-KY 的 BBU 業務之所以爆發，根本驅動力來自？", opts: ["手機市場成長", "傳統汽車產業", "AI 資料中心對高功耗 GPU 與機櫃高密度的供電升級需求", "農業電動化"], ans: _A2, exp: "AI 資料中心因 GPU 高功耗、機櫃高密度，必須將傳統 UPS+鉛酸電池升級為機櫃內鋰電池 BBU；NVIDIA GB200/GB300 直接將 BBU 列為標配。" },
+      { q: "從職涯策略角度，AES-KY 案例的核心啟示是？", opts: ["所有產業選擇都一樣", "選擇對齊結構性成長賽道的公司，個人職涯複利會被產業浪潮放大；同時公司本身要有能持續深化的核心能力", "只看薪水即可", "盡量選擇穩定的衰退產業"], ans: _A1, exp: "AES-KY 不是因為先看到 AI 才布局，而是把母公司的鋰電池模組能力持續深化，趨勢來臨時才能接住——能力為本、機會為用。" }
+    ],
+
+    // ============== Lab ==============
+    mlab_nav: "6. 互動實驗室",
+    mlab_title: "互動實驗室：把策略架構帶進手中試算",
+    mlab_desc: "四個互動工具幫你把抽象架構轉換為具體決策練習。",
+    mlab_labs: [
+      { title: "K/S/A 自評儀表板", desc: "用滑桿評估自己的知識、技能、態度三維度現況，看見需要補強的方向。" },
+      { title: "Talent vs. Labor 薪資換算機", desc: "輸入時薪或月薪，即時換算對應的另一端，看見跨越分水嶺的具體距離。" },
+      { title: "產業階層導覽器", desc: "從產業逐層下鑽到職能，建立對就業市場結構的具象感受。" },
+      { title: "PM/PjM 角色適配探索器", desc: "勾選你的興趣與專長，看見值得探索的 PM/PjM 角色細分（Product/Program/Procurement/Production）。" }
+    ],
+    mlab_ksa_title: "K/S/A 自評儀表板",
+    mlab_ksa_desc: "拖動滑桿評估你目前的知識、技能、態度水準（0–100）。系統會計算綜合分數並給出方向建議。",
+    mlab_ksa_k: "Knowledge 知識",
+    mlab_ksa_s: "Skills 技能",
+    mlab_ksa_a: "Attitude 態度",
+    mlab_ksa_score: "綜合分數",
+    mlab_ksa_advice_low: "目前分數較低，建議優先投入大量時間於課業與實作專案，建立基礎 K/S/A 組合。",
+    mlab_ksa_advice_mid: "已具備基本職能組合，建議透過實習或專業競賽進一步累積實戰經驗。",
+    mlab_ksa_advice_high: "職能組合扎實，已具備從 Labor 跨越到 Talent 的條件，建議鎖定產業趨勢進行對齊。",
+
+    mlab_salary_title: "Talent vs. Labor 薪資換算機",
+    mlab_salary_desc: "輸入時薪或月薪，系統會換算對應的另一端（以每月 22 工作天、每天 8 小時為基準）。",
+    mlab_salary_hourly: "時薪 (NT$/小時)",
+    mlab_salary_monthly: "月薪 (NT$/月)",
+    mlab_salary_threshold_label: "Talent 門檻",
+    mlab_salary_status_labor: "目前定位：Labor（時薪族）",
+    mlab_salary_status_talent: "目前定位：Talent（月薪族）",
+    mlab_salary_gap: "距離 Talent 門檻",
+    mlab_salary_above: "已超越 Talent 門檻",
+    mlab_salary_caveat: "※ NT$40,000/月 為台灣大學商管科系新鮮人的「平均」起薪參考值，不包含個別產業、公司、地理區域差異，亦不含年終獎金、分紅、獎金與各類福利（健保、勞退、教育訓練等）。實際起薪因產業景氣、公司規模、職務類別與個人 K/S/A 組合而有顯著差異。",
+
+    mlab_hier_title: "產業階層導覽器",
+    mlab_hier_desc: "從產業逐層下鑽，看見「產業 → 公司 → 部門 → 職務 → 職能」的具體展開。",
+    mlab_hier_industry: "選擇產業",
+    mlab_hier_company: "選擇公司",
+    mlab_hier_dept: "選擇部門",
+    mlab_hier_job: "選擇職務",
+    mlab_hier_competencies: "所需職能 (Σ Competencies)",
+    mlab_hier_data: [
+      { industry: "電源與資料中心硬體", companies: [
+        { name: "台達電 (2308)", depts: [
+          { name: "R&D 研發", jobs: [
+            { name: "Product Manager（電源產品）", comp: ["電力電子知識", "產品策略", "客戶需求洞察", "跨部門領導力"] },
+            { name: "韌體工程師", comp: ["C/C++ 嵌入式", "硬體訊號分析", "Debug 思維", "工程數學"] }
+          ]},
+          { name: "Sales 業務", jobs: [
+            { name: "Program Manager（AI 伺服器電源）", comp: ["AI 資料中心知識", "客戶關係管理", "技術提案能力", "英文溝通"] }
+          ]},
+          { name: "Procurement 採購", jobs: [
+            { name: "Procurement Manager（IC 元件）", comp: ["供應商管理", "成本分析", "合約談判", "風險管理"] }
+          ]}
+        ]},
+        { name: "AES-KY 新普子公司 (6781)", depts: [
+          { name: "R&D 研發", jobs: [
+            { name: "鋰電池模組工程師", comp: ["電池化學", "電力系統設計", "跨團隊協作", "持續學習態度"] },
+            { name: "Product Manager（BBU 產品線）", comp: ["AI 資料中心趨勢", "產品定位", "競品分析", "技術理解力"] }
+          ]},
+          { name: "Sales 銷售", jobs: [
+            { name: "BBU 業務經理", comp: ["AI 資料中心知識", "客戶關係管理", "英文溝通", "市場分析能力"] }
+          ]}
+        ]},
+        { name: "富士康／鴻海 (2317)", depts: [
+          { name: "Production 生產", jobs: [
+            { name: "Production Manager（伺服器組裝）", comp: ["生產排程", "品質管理", "現場領導", "壓力承受度"] },
+            { name: "製造工程師", comp: ["製程設計", "良率分析", "問題解決", "工業工程基礎"] }
+          ]},
+          { name: "Procurement 採購", jobs: [
+            { name: "Procurement Manager（電子元件）", comp: ["全球供應鏈", "成本控制", "供應商評鑑", "ERP 系統"] }
+          ]},
+          { name: "Sales/BD 業務發展", jobs: [
+            { name: "Program Manager（雲端客戶）", comp: ["大客戶關係", "專案整合", "跨國協作", "雙語溝通"] }
+          ]}
+        ]}
+      ]},
+      { industry: "電動載具 (L/EV)", companies: [
+        { name: "Gogoro", depts: [
+          { name: "R&D 研發", jobs: [
+            { name: "電池系統工程師", comp: ["電池化學", "韌體開發", "安全規範知識", "創新思維"] },
+            { name: "Product Manager（換電服務）", comp: ["使用者體驗", "服務設計", "資料分析", "策略思維"] }
+          ]},
+          { name: "Sales 銷售", jobs: [
+            { name: "通路經理", comp: ["銷售技巧", "市場分析", "溝通協調", "服務態度"] }
+          ]}
+        ]}
+      ]}
+    ],
+
+    mlab_path_title: "PM/PjM 角色適配探索器",
+    mlab_path_desc: "勾選符合你目前興趣與專長的描述（可多選），系統會建議幾個值得探索的 PM 或 PjM 細分角色，並說明背後的職能組合。這不是排名，而是幫你縮小搜尋範圍。",
+    mlab_path_q1: "我喜歡定義「該做什麼產品、為什麼做」這類策略思考",
+    mlab_path_q2: "我擅長盯時程、追進度、確保專案準時交付",
+    mlab_path_q3: "我對技術細節（電子、軟體、機構等）有興趣或基礎",
+    mlab_path_q4: "我享受跟客戶或外部利害關係人打交道、做提案",
+    mlab_path_q5: "我擅長談判、比價、處理跨組織的合約與成本",
+    mlab_path_q6: "我能在現場/工廠環境中協調人力、設備、品質",
+    mlab_path_q7: "我對特定產業（如 AI、半導體、電動車）有深度興趣",
+    mlab_path_q8: "我能用數據和市場分析說服別人",
+    mlab_path_results_title: "建議探索的角色",
+    mlab_path_min_select: "請至少勾選一項，看系統建議。",
+    mlab_path_role_product_pm: "Product Manager（產品經理）",
+    mlab_path_role_product_pm_desc: "適合喜歡定義產品方向、用數據與市場驗證假設的人。在科技公司常見，從 Junior PM 一路可發展到 CPO（Chief Product Officer）。",
+    mlab_path_role_program_pm: "Program Manager（行銷/業務/客服 PM）",
+    mlab_path_role_program_pm_desc: "適合擅長對外溝通、協調多個合作夥伴、推動跨組織方案的人。常見於行銷、業務、客戶成功部門。",
+    mlab_path_role_procurement_pm: "Procurement Manager（採購經理）",
+    mlab_path_role_procurement_pm_desc: "適合擅長談判、成本分析、供應商關係管理的人。製造業與大型企業的採購部門核心角色。",
+    mlab_path_role_production_pm: "Production Manager（生產經理）",
+    mlab_path_role_production_pm_desc: "適合能在現場協調人/機/料/法/環的人。製造業（富士康、台達電的廠端）核心職位。",
+    mlab_path_role_pjm: "Project Manager / PjM 入門路線",
+    mlab_path_role_pjm_desc: "適合擅長時程管控、跨部門協調、專案執行的人。這是接觸完整產品流程的最佳入門位置之一。從 PCC（專案協調管控）到 PMO Director 都是這條路線。",
+    mlab_path_role_domain_pm: "領域型 PM（Domain PM）",
+    mlab_path_role_domain_pm_desc: "適合對特定產業有深度興趣的人。建議先在該產業累積 3–5 年領域知識（domain expertise）後再切入 PM。",
+    mlab_path_caveat: "※ 此工具僅作為起點探索，實際職位的職責請以各公司 JD（Job Description）為準。同樣是 PM，台達電、AES-KY、富士康的工作內容差異很大。",
+
+    // ============== Resources ==============
+    mres_nav: "7. 外部學習資源",
+    mres_title: "External Resources：延伸學習與職涯工具",
+    mres_desc: "精選與 PMCS-EMI 課程相關的職涯規劃、職能發展、產業趨勢資源。",
+    mres_groups: [
+      { title: "職涯規劃工具", links: [
+        { label: "104 職涯診所", url: "https://guide.104.com.tw/", desc: "台灣最大求職平台的職涯指引，含薪資情報、產業分析。" },
+        { label: "LinkedIn", url: "https://www.linkedin.com", desc: "全球專業人脈與職涯平台，建立個人專業品牌的核心工具。" },
+        { label: "MyMBTI 性格測驗", url: "https://www.16personalities.com/tw", desc: "理解自己的性格傾向，協助對齊 Profession × Education × Interests。" }
+      ]},
+      { title: "K/S/A 學習平台", links: [
+        { label: "Coursera", url: "https://www.coursera.org/", desc: "全球頂尖大學與企業的線上課程，累積 Knowledge 的優質來源。" },
+        { label: "Hahow 好學校", url: "https://hahow.in/", desc: "台灣本土線上課程平台，適合累積 Skills 的實作型課程。" },
+        { label: "Udemy", url: "https://www.udemy.com/", desc: "全球線上課程市集，技能型課程豐富且常有優惠。" }
+      ]},
+      { title: "AI 時代產業情報", links: [
+        { label: "TrendForce 集邦科技", url: "https://www.trendforce.com.tw/", desc: "半導體、面板、AI 硬體產業的全球研究機構。" },
+        { label: "DIGITIMES", url: "https://www.digitimes.com.tw/", desc: "科技產業專業媒體，涵蓋 HPC、資料中心、L/EV 等議題。" },
+        { label: "iThome", url: "https://www.ithome.com.tw/", desc: "台灣 IT 與資料中心產業的核心媒體。" }
+      ]},
+      { title: "PM/PjM 專業社群", links: [
+        { label: "PMI 國際專案管理學會", url: "https://www.pmi.org/", desc: "PMP 證照官方機構，PjM 國際專業認證的必經之路。" },
+        { label: "Mr.PM 產品經理人", url: "https://medium.com/@mrpm", desc: "中文產品經理深度文章，PM 職涯與決策實戰分享。" },
+        { label: "Product School", url: "https://productschool.com/", desc: "全球最大產品經理培訓社群，PM 進階學習資源。" }
+      ]}
+    ],
+
+    // ============== Footer ==============
+    date: "Version 2026.04.30",
+    copyright: "For Educational Use Only",
+    architect_label: "Architect:",
+    architect_name: "Prof. Shihmin Lo",
+    architect_url: "https://www.ibs.ncnu.edu.tw/index.php/faculty/tenured-professor/299-smlo"
+  },
+
+
+  en: {
+    brand: "CSA",
+    title: "Career Strategy Architecture: From Competence to AI-Age Industry Alignment",
+    subtitle: "PMCS-EMI · Career Strategy Architecture",
+
+    nav_modules: "Module Index", nav_prev: "Previous", nav_next: "Next", nav_home: "Home",
+    key_terms: "Key Terms", flip_prompt: "Click to flip",
+    flip_status: "Read {read} / Shown {shown} / Total {total}",
+    flip_next: "Next", flip_retry: "Restart",
+    audio_read: "Audio Tour",
+    quiz_title: "Module Knowledge Check",
+    quiz_status: "Correct {correct} / Answered {answered} / Total {total}",
+    quiz_next: "Next", quiz_retry: "Retry",
+    submit: "Submit Answer",
+    score: "Score", correct: "Correct", incorrect: "Incorrect", explanation: "Explanation",
+    overview_label: "Overview",
+    highlights_label: "Highlights",
+    deep_dive_label: "Deep Dive",
+    wrapup_label: "Wrap-up",
+
+    analytics_title: "Learning Analytics",
+    analytics_desc: "Track your performance, identify weak points, and export your CSV record.",
+    analytics_form_title: "Student Information",
+    analytics_group: "Group", analytics_group_select: "Please select", analytics_dept: "Class",
+    analytics_dept_ph: "e.g., IBS3",
+    analytics_id: "Student ID", analytics_id_ph: "e.g., 113212599",
+    analytics_name_en: "English Name", analytics_name_en_ph: "e.g., Shihmin Lo",
+    analytics_name_zh: "Chinese Name", analytics_name_zh_ph: "e.g., 王阿吉",
+    analytics_export_csv: "Export CSV Record",
+    analytics_fill_required: "Please complete all fields to unlock export",
+    analytics_refresh_prompt: "Refresh saved records?",
+    group_options: ["G1","G2","G3","G4","G5","G6","G7","G8","G9","G10","G11","G12","Others"],
+    analytics_total_time: "Total Learning Time", analytics_total_clicks: "Total Interactions",
+    analytics_overall_acc: "Overall Quiz Accuracy",
+    analytics_card_usage: "Flashcard Usage",
+    analytics_module: "Module", analytics_time: "Time Spent",
+    analytics_clicks: "Clicks", analytics_acc: "Accuracy",
+    analytics_correct_ans_total: "Correct / Answered / Total",
+    analytics_cards_read_total: "Read / Total",
+    analytics_no_data: "No quiz yet", analytics_sec: "s", analytics_times: "x",
+    analytics_progress_title: "Overall Learning Progress",
+    analytics_progress_visited: "Visited",
+    analytics_progress_not_visited: "Not Visited",
+    analytics_progress_quiz_done: "Quiz Done",
+    analytics_wp_title: "Weakness Analysis & Review Suggestions",
+    analytics_wp_incorrect: "Incorrect questions:",
+    analytics_wp_goto: "→ Review this module",
+    analytics_wp_allpass: "All quizzed modules above 75% — excellent work!",
+    analytics_wp_no_data: "No quizzes taken yet. Complete at least one module's quiz, then come back to see your weakness analysis.",
+    analytics_wp_saved: "💾 Auto-saved to your local browser",
+    analytics_wp_clear: "🗑 Clear Records",
+    analytics_wp_clear_confirm: "Clear all learning records? This action cannot be undone.",
+    analytics_wp_tts_intro: "Here is your weakness analysis.",
+    analytics_wp_tts_module: "Module: {name}, accuracy {acc}%, review suggested.",
+    analytics_wp_tts_allpass: "Congratulations! All quizzed modules scored above 75%.",
+
+    // M0
+    m0_nav: "0. Executive Summary",
+    m0_title: "Career Strategy Architecture: From Competence Foundation to AI-Age Industry Alignment",
+    m0_intro: "A career is not simply finding a job — it is a strategic deployment spanning over two decades. Built on the PMCS-EMI handwritten notes, this course decomposes career planning into a tangible architecture: with Competence (Knowledge, Skills, Attitude) as the foundation, expanding upward into a five-layer job market structure of Industry, Company, Department, Job, and Competency, and connecting outward to two AI-age growth engines — light electric vehicles and high-performance computing/data centers. Learners will master the strategic balance between working for passion and working for a living, understand the substantive difference between Talent and Labor (NT$40,000+ monthly salary vs. NT$196 hourly wage), and grasp the distinct trajectories of Product Manager and Project Manager roles. Through five learning modules, an interactive lab, key-term flashcards, and knowledge checks, you will build your own career strategy map — finding the maximum intersection of knowledge, skills, attitude, and industry trends.",
+    m0_why: "Why does the Career Strategy Architecture matter?",
+    m0_why_desc: "With Taiwan's average graduate starting salary stagnant and the AI wave reshaping the workforce, career choices made without strategy amount to drifting. Architectural thinking integrates fragmented decisions — which courses to take, where to intern, how to choose a first job — into a coherent growth path.",
+    m0_modules: [
+      { num: "01", title: "Strategy & Trade-off", desc: "Balancing passion vs. living; career as continuous evolution, not a single job." },
+      { num: "02", title: "K/S/A Foundation", desc: "The watershed between Talent and Labor; the leap from hourly to salaried." },
+      { num: "03", title: "Job Market Structure", desc: "Industry → Company → Department (5 functions) → Job → Competency." },
+      { num: "04", title: "PM vs. PjM Roles", desc: "Not senior vs. junior — Product / Program / Procurement / Production with full ladders to CPO." },
+      { num: "05", title: "AI-Age Industry Alignment", desc: "AES-KY case: LEV + BBU twin engines, lifted by AI data centers." }
+    ],
+    m0_stats: [
+      { val: "5", label: "Core Modules" },
+      { val: "4+", label: "Interactive Labs" },
+      { val: "20+", label: "Key Terms" },
+      { val: "20+", label: "Quiz Questions" }
+    ],
+    m0_start: "Start Learning →",
+
+    // M1
+    m1_nav: "1. Strategy & Trade-off",
+    m1_title: "Career Strategy: Facing Career Trade-offs with Strategic Thinking",
+    m1_overview: "Career strategy is not an abstract slogan — it is the explicit direction you choose when facing two pulls: working for income vs. working for passion.",
+    m1_highlights: ["Strategy = Direction + Alignment", "Trade-off: Passion vs. Living", "Career ≠ A Single Job", "Continuous Evolution"],
+    m1_p1: "The essence of strategy is making directed, deliberately selective choices under resource constraints. Career strategy is no different. It does not merely answer 'what job do I want', but rather 'where will I invest my time, energy, and learning over the next decade — and which possibilities am I willing to forgo?' Without strategy, careers tend to drift, pulled by external opportunities — a friend invites you to a startup, family urges civil service, a senior recommends tech — each option sounds reasonable, but stitched together they form no coherent path.",
+    m1_p2: "The core trade-off emphasized in PMCS-EMI is the tension between 'Balance for your passion' and 'Making work for a living'. The former means accepting lower pay and a longer learning curve for work you love; the latter prioritizes paying bills and accumulating capital. Neither is right or wrong, but strategy demands honesty: the relative weight of these two goals shifts across life stages — early in your career you may favor income to build capital; in your thirties you may gradually pivot toward passion-driven depth.",
+    m1_p3: "Career strategy must align three things: your profession, your education and training, and your personal interests. The greater the intersection of these three, the higher your long-term job satisfaction and performance. The most critical reminder: 'Career is not only a job, it's an evolution and personal development' — career is not a single job, but an ongoing journey of compounding personal development. Each role, transition, and learning experience is a node on this long arc.",
+    m1_wrapup: "Strategy = Direction × Alignment × Trade-off. Find a dynamic equilibrium between passion and living, accepting that this point shifts with life stages. Examining each job choice against a 20-year horizon prevents being hijacked by short-term temptation or fear.",
+    m1_terms: [
+      { front: "Career Strategy", back: "A directed, selective set of choices about your professional development over the next decade or longer, made under resource constraints." },
+      { front: "Trade-off", back: "The decision-making process of explicitly prioritizing 'working for passion' vs. 'working for a living'." },
+      { front: "Alignment", back: "Tuning your profession, education/training, and interests to maximum intersection — boosting long-term satisfaction and performance." },
+      { front: "Evolution", back: "Career viewed as a continuous journey of compounding personal development, not a static job." },
+      { front: "Guiding Principle", back: "Strategy realized as daily task selection and decision criteria — the sum of Σ Tasks/Decisions over time." },
+      { front: "Course of Action", back: "Concrete action sequences derived from strategic principles, bridging abstract direction and daily work." }
+    ],
+    m1_q: [
+      { q: "Which best matches the course definition of 'Career Strategy'?", opts: ["Finding a high-paying job", "A directed, selective set of choices made under resource constraints", "Saving NT$1 million quickly", "Passing all professional certifications"], ans: _A1, exp: "Career strategy emphasizes direction, alignment, and trade-off — not a single goal." },
+      { q: "What best describes the relationship between 'Balance for your passion' and 'Making work for a living'?", opts: ["The former always trumps the latter", "Mutually exclusive choices", "Dynamic trade-off whose weights shift across life stages", "Essentially identical"], ans: _A2, exp: "It is a trade-off whose weight shifts: early career may favor income, mid-career often pivots toward passion." },
+      { q: "Which three areas should be aligned to maximize career intersection?", opts: ["Salary, benefits, location", "Profession, Education & Training, Interests", "Company size, industry heat, title", "Family expectations, friends, social opinion"], ans: _A1, exp: "Larger intersection of profession, education/training, and interests yields higher long-term performance and satisfaction." },
+      { q: "What is the strategic implication of 'Career is not only a job, it's an evolution'?", opts: ["Switch jobs every year for progress", "Career should be viewed as continuous evolution and long-term development, not a single static job", "More jobs are always better", "Only focus on the present, no planning needed"], ans: _A1, exp: "Career is a long-arc evolution where each role is a node accumulating compound effects." }
+    ],
+
+    // M2
+    m2_nav: "2. K/S/A Foundation",
+    m2_title: "Competence Foundation: The Watershed Between Talent and Labor",
+    m2_overview: "Competence = f(Knowledge, Skills, Attitude). This formula determines whether you are paid hourly as Labor or monthly as Talent.",
+    m2_highlights: ["Competence = f(K, S, A)", "Talent ≥ NT$40,000/mo", "Labor ≈ NT$196/hr", "Ages 18–24: Golden Investment Window"],
+    m2_p1: "The course's competence formula is Competence = f(Knowledge, Skills, Attitude). Knowledge is your domain expertise (theory, concepts, industry literacy); Skills is your executable capability (programming, languages, communication, data analysis); Attitude is your work ethic, sense of responsibility, and willingness to learn. None can be missing — knowledge without skills produces an academic; skills without attitude produces a high-turnover transient; only all three together form a competence portfolio that the market continuously pays a premium for.",
+    m2_p2: "The market implication of this formula is reflected directly in salary structures. Taiwan's current minimum hourly wage is approximately NT$196 — the market price of 'Labor': substitutable, paid by the hour, with limited bargaining power. The threshold for 'Talent' starts at NT$40,000 monthly — meaning companies are willing to pay a fixed premium for your competence portfolio because the value you create exceeds hourly calculation. Note that this NT$40,000 figure is an *average* reference for fresh graduates from Taiwan business / management programs — it excludes differences across industry, company, and geographic region, and does not include year-end bonuses, profit-sharing, or benefits. Actual starting salaries vary significantly with industry conditions, company size, role type, and individual K/S/A portfolio. Either way, crossing from Labor to Talent is fundamentally about building a hard-to-replicate K/S/A portfolio.",
+    m2_p3: "Ages 18 to 22 (undergraduate) extending to 24 (graduate study) is the golden window for building competence foundations. The core task of this period is not 'earning pocket money' but consciously expanding K/S/A across three dimensions: choosing courses that build knowledge (K), engaging in projects or internships that sharpen skills (S), cultivating long-term commitment in the face of challenge (A). Missing this window is extremely costly to recover from, because hourly-wage jobs rarely offer deep K/S/A accumulation.",
+    m2_wrapup: "K/S/A is not a choose-one — it is the product of three. Ages 18 to 24 is the golden window for building this product. The market honestly separates Talent from Labor with the monthly-vs-hourly line — and which side you stand on is decided by the learning you commit to today.",
+    m2_terms: [
+      { front: "Competence", back: "The capability portfolio required to perform a specific job, defined as f(Knowledge, Skills, Attitude)." },
+      { front: "Knowledge (K)", back: "Domain theory, concepts, and industry literacy — accumulated through coursework, books, and research." },
+      { front: "Skills (S)", back: "Executable capabilities such as programming, languages, presentation, data analysis — built through practice." },
+      { front: "Attitude (A)", back: "Work ethic, learning willingness, long-term commitment — hardest to quantify but ceiling-determining." },
+      { front: "Talent", back: "One whose competence portfolio commands a market premium of NT$40,000+ monthly; creates value beyond clocked hours." },
+      { front: "Labor", back: "Hourly-paid worker (~NT$196/hr) with high substitutability and limited bargaining power." }
+    ],
+    m2_q: [
+      { q: "What is the course definition of Competence?", opts: ["f(Skills, Salary, Age)", "f(Knowledge, Skills, Attitude)", "f(Education, Experience, Network)", "f(IQ, EQ, AQ)"], ans: _A1, exp: "Competence = f(K, S, A): Knowledge, Skills, and Attitude." },
+      { q: "What is the key watershed between Talent and Labor?", opts: ["Education level", "Salary structure: NT$40,000/mo vs. NT$196/hr", "Company size", "Years of experience"], ans: _A1, exp: "The course explicitly uses salary structure — hourly vs. monthly premium — to delineate Labor from Talent." },
+      { q: "Among K/S/A, which is hardest to quantify yet ceiling-determining?", opts: ["Knowledge", "Skills", "Attitude", "Salary"], ans: _A2, exp: "Attitude is the hardest to measure but most decisive for long-term achievement." },
+      { q: "Why is age 18–24 the golden window for building competence?", opts: ["Best physical condition", "Conscious K/S/A expansion is the core task, and hourly jobs rarely allow deep accumulation", "Easiest job hunting", "More pocket money"], ans: _A1, exp: "Undergraduate-to-graduate years are the optimal investment window; recovery cost is high if missed." }
+    ],
+
+    // M3
+    m3_nav: "3. Job Market Structure",
+    m3_title: "Job Market: Industry → Company → Department → Job → Competency",
+    m3_overview: "The job market is not a fog — it is a clearly tiered hierarchy. Reading the structure lets you precisely position yourself.",
+    m3_highlights: ["Industry = Σ Companies", "Company = Σ Departments (5 Functions)", "Department = Σ Jobs (JD)", "Job = Σ Competencies"],
+    m3_p1: "The job market follows a clear hierarchy from top to bottom: Industry → Σ Companies → Σ Departments → Σ Jobs (Job Descriptions) → Σ Competencies. The value of this structure: when you say 'I want to enter tech', that is only the top layer. Real job decisions require drilling down to the granularity of 'I want to enter TSMC's R&D department, as a process integration engineer, requiring which K/S/A'.",
+    m3_p2: "Departments in Taiwan business education are commonly summarized as the 'Five Functions': Production, Sales & Marketing, Human Resources, R&D, and Finance & Accounting. Every company, regardless of size, is composed of these five. SMEs may have one person covering multiple; large enterprises may sub-divide each into dozens of sub-departments. Understanding this division helps you judge which function and department best fits your competence portfolio.",
+    m3_p3: "Job Description (JD) is the most critical document in this structure. A complete JD lists: title, responsibilities, required experience, required K/S/A, and salary range. Job hunting is fundamentally about matching your K/S/A portfolio against the competence demands of various JDs in the market — finding the position with maximum overlap. Learning to read JDs and reverse-engineer learning paths from them is a core skill of career strategy.",
+    m3_wrapup: "From Industry to Competency, the five-layer hierarchy decomposes the vague 'find a job' into precise competence positioning. The Five Functions are the company's functional skeleton; JD is the dialogue document between market and you. Reading this structure transforms job hunting from luck to optimizable strategic gameplay.",
+    m3_terms: [
+      { front: "Industry", back: "The economic domain composed of companies offering similar products or services — the top tier of the job market." },
+      { front: "Department", back: "Functional units within a company; Taiwan business education summarizes these as the Five Functions." },
+      { front: "Five Functions (產銷人發財)", back: "Production, Sales & Marketing, HR, R&D, Finance & Accounting — the five core functions of any company." },
+      { front: "Job Description (JD)", back: "Document listing title, responsibilities, required experience and K/S/A, and salary range — the key job-hunting tool." },
+      { front: "R&D", back: "Research & Development; responsible for new products, new technologies, and new processes." },
+      { front: "Job Hierarchy", back: "Industry → Companies → Departments → Jobs → Competencies — the five-layer coordinate system for career positioning." }
+    ],
+    m3_q: [
+      { q: "What is the top-to-bottom hierarchy of the job market?", opts: ["Company → Industry → Department → Job → Competency", "Industry → Company → Department → Job → Competency", "Competency → Job → Department → Company → Industry", "Salary → Department → Company → Industry → Job"], ans: _A1, exp: "Industry → Companies → Departments → Jobs → Competencies is the course-defined hierarchy." },
+      { q: "The 'Five Functions' (產銷人發財) correspond to which English terms?", opts: ["Production/Sales/HR/R&D/Finance", "Product/Sales/People/Develop/Funding", "Manufacturing/Marketing/Manpower/Research/Money", "All translations are equivalent"], ans: _A0, exp: "Production, Sales & Marketing, HR, R&D, Finance & Accounting are the standard mappings." },
+      { q: "What is the core function of a JD (Job Description) in job hunting?", opts: ["Company advertisement", "The key document where talent maps personal K/S/A to market competence demands", "Salary negotiation reference", "Company benefits list"], ans: _A1, exp: "JD is the bridge between personal competence and market need — reading and reverse-engineering JDs is a strategic skill." },
+      { q: "Which correctly describes the relationship between Job and Competencies?", opts: ["Job = 1 Competency", "Job requires no Competencies", "Job = Σ Competencies (a portfolio of multiple competencies)", "Competencies are above Job"], ans: _A2, exp: "A job is composed of multiple competencies — explaining why the same title can demand vastly different things across companies." }
+    ],
+
+    // M4
+    m4_nav: "4. PM vs. PjM Roles",
+    m4_title: "Career Roles: Unpacking the Many Faces of PM and PjM",
+    m4_overview: "PM and PjM differ by one letter, but their duties, levels, and trajectories diverge substantially. Understanding the difference is essential to positioning your starting point.",
+    m4_highlights: ["PM and PjM are NOT a strict senior/junior split", "The 'P' may stand for Product, Program, Procurement, or Production", "PM has its own ladder: Junior PM → PM Director → CPO", "Entry choice depends on department, industry, and company"],
+    m4_p1: "Product Manager (PM) and Project Manager (PjM) are titles often used interchangeably, but a common misconception needs to be dispelled first: PM does not necessarily mean senior, and PjM does not necessarily mean junior. In practice, different industries, companies, and even different departments use these titles in overlapping and inconsistent ways. As a general distinction, PM tends to focus on strategic product decisions — 'what to build and why' — while PjM tends to focus on project execution — 'how to build it and when to deliver'. But 'senior vs. junior' is not the essential difference between PM and PjM; it is a level distinction that exists *within* each title.",
+    m4_p2: "The 'P' in PM does not always stand for Product. It can also mean: Program Manager (in marketing, sales, customer success, or customer service departments); Procurement Manager (in purchasing); or Production Planner / Production Manager (in manufacturing). These PMs hold very different responsibilities and require different competence portfolios. Likewise, PM has its own internal ladder: Junior PM (also called PM Specialist) → Senior PM → Group PM → PM Director → CPO (Chief Product Officer, the C-level peak of the PM track). PjM has a parallel ladder, from entry-level PCC (Project Coordination and Control) through Senior PjM up to PMO Director.",
+    m4_p3: "For new graduates, the question is not 'is PM better than PjM' — it is which industry, which company, and which department you enter, and what the PM/PjM title actually means *there*. The same PM title can refer to wildly different career paths at TSMC (Product Manager), MediaTek (Program Manager), Delta (Procurement Manager), or Foxconn (Production Manager). The most reliable way to evaluate a job posting is not the title but the JD (Job Description) — the actual responsibilities, reporting line, and cross-functional scope — mapped against your own K/S/A portfolio. Whether your starting role is PjM or Junior PM, accumulating five to eight years of domain expertise, business judgment, and leadership opens the path to Senior PM, PM Director, or even CPO.",
+    m4_wrapup: "PM and PjM are not a binary of 'senior vs. junior' but a functional split of 'strategy vs. execution', and each title has a complete career ladder from entry to C-level. For business students, understanding the substance behind a title (industry, department, JD) matters more than fixating on the title itself. Map your K/S/A against the JD, then reverse-engineer which capabilities to strengthen — that is the strategic approach to job hunting.",
+    m4_terms: [
+      { front: "Product Manager (PM)", back: "Defines product direction (what to build, why). Has its own ladder: Junior PM, Senior PM, Group PM, PM Director, and CPO." },
+      { front: "Project Manager (PjM)", back: "Owns project execution (how, when to deliver) — managing schedule, resources, and progress. Likewise spans entry to senior levels." },
+      { front: "PM's Many Faces", back: "The 'P' may stand for Product, Program (in marketing/sales/service), Procurement (purchasing), or Production (manufacturing) — each a different department role." },
+      { front: "CPO", back: "Chief Product Officer: the C-level peak of the PM track, sitting alongside CEO, CTO, etc. in the executive team." },
+      { front: "PCC", back: "Project Coordination and Control: a common entry-level title within the PjM track, especially in manufacturing and engineering firms." },
+      { front: "JD-First Thinking", back: "Read the Job Description's actual duties, reporting line, and cross-functional scope — more reliable than the title — then map against your K/S/A portfolio." }
+    ],
+    m4_q: [
+      { q: "Which statement about PM and PjM is correct?", opts: ["PM is always senior; PjM is always junior", "The main distinction is 'strategy vs. execution'; each title has its own complete ladder from entry to C-level", "PM always pays more than PjM", "PM and PjM are identical roles"], ans: _A1, exp: "PM/PjM is not a binary of senior vs. junior but a functional split of strategy vs. execution. Both tracks have entry-to-C-level ladders." },
+      { q: "In which departments might the 'P' in PM stand for something other than 'Product'?", opts: ["Only the engineering department", "Marketing/Sales/CS (Program), Purchasing (Procurement), Manufacturing (Production)", "Only in the English title; in Chinese it's always 產品", "It always means Product"], ans: _A1, exp: "PM's 'P' refers to different words across departments: Product, Program, Procurement, Production, etc., each a distinct role." },
+      { q: "Which sequence correctly orders the PM ladder from entry to C-level?", opts: ["CPO → PM Director → Senior PM → Junior PM", "Junior PM (PM Specialist) → Senior PM → PM Director → CPO", "PjM → PM → CEO", "Intern → PM → CFO"], ans: _A1, exp: "The PM track has its own complete ladder: Junior PM (or PM Specialist) → Senior PM → Group PM → PM Director → CPO (Chief Product Officer)." },
+      { q: "What is the most reliable way to evaluate whether a posting is a good entry role for you?", opts: ["Just look at how impressive the title sounds", "Read the JD's actual duties, reporting line, and cross-functional scope; map against your K/S/A", "Look only at company size", "Look only at salary"], ans: _A1, exp: "Because the same title can mean very different work across industries, companies, and departments, JD-first thinking — substance over title — is the strategic approach." }
+    ],
+
+    // M5
+    m5_nav: "5. AI-Age Industry Alignment",
+    m5_title: "AI-Age Alignment: The AES-KY Case — LEV & BBU Twin Engines",
+    m5_overview: "Aligning strategy with industry trends is the key to amplifying career compound returns. This module uses AES-KY as a case to show how a single company can ride two structural growth waves at once: LEV and AI data centers.",
+    m5_highlights: ["AES-KY (6781): subsidiary of Simplo (6121)", "Twin-engine business: LEV (Light Electric Vehicles) + BBU (data center backup batteries)", "BBU growth driven by AI data center expansion", "Lesson: pick the right structural track and tailwinds amplify your career"],
+    m5_p1: "The market case named in the course is AES-KY (Taiwan stock ticker 6781), a subsidiary established in 2020 by Simplo Technology (6121, the world's largest notebook PC battery module supplier). AES-KY's strategic positioning is clear: take the decades of R&D, manufacturing, and quality-management capability Simplo built up in laptop lithium-battery modules, and channel it into two non-IT high-margin markets. These are AES-KY's twin business engines: LEV (Light Electric Vehicles) — focused on the European e-bike market; and BBU (Battery Backup Unit) — server backup battery modules for global data centers.",
+    m5_p2: "AES-KY's BBU business has exploded because of a much larger industry wave: the rise of AI data centers. Traditional data centers used lead-acid batteries with UPS systems for backup power. But AI data centers — with extremely power-hungry GPUs and dramatically higher rack density — must upgrade to lithium-battery BBUs deployed directly inside the server cabinet, which deliver higher conversion efficiency in a smaller footprint. NVIDIA's GB200/GB300 high-power AI servers list BBU as a standard configuration. This structural shift has rapidly expanded AES-KY's BBU share — from under 10% of revenue to roughly 70% by 2025, while LEV (originally over 90% of revenue) continues to grow.",
+    m5_p3: "There are three career lessons from the AES-KY case. First, AES-KY's stock price reaching NT$1,200 reflects the market's recognition of its twin-engine business — with BBU being the leg most directly amplified by the AI wave. Second, the company didn't first spot AI and then pivot; it kept deepening its core capability (lithium-battery module design and manufacturing), and when the industry trend arrived, it had the readiness to catch it. This is the strategic principle: capability as the root, opportunity as the application. Third, from a career standpoint: choosing companies on structural growth tracks lets industry tailwinds amplify your individual compound returns; sailing into headwinds requires double effort. For students, AES-KY, Simplo, and adjacent BBU-concept stocks (e.g. Sun Power 3211, Delta 2308) are all worth studying as Taiwanese cases.",
+    m5_wrapup: "AES-KY is the best Taiwan case for observing 'strategy aligning with industry tailwinds': parent company Simplo accumulated decades of lithium-battery module capability, then deployed via a subsidiary into two structural growth tracks (LEV + BBU), letting the AI data center boom catch the BBU side. For business students, the takeaway is: when looking for jobs, don't just ask 'is this a hot company' — ask 'which structural wave is it on, where exactly within that wave, and is its core capability one that can keep compounding'.",
+    m5_terms: [
+      { front: "AES-KY", back: "Taiwan stock 6781, subsidiary established in 2020 by Simplo Technology (6121); produces high-power lithium-battery modules; twin engines: LEV + BBU." },
+      { front: "Simplo (6121)", back: "Parent company of AES-KY. World's largest notebook PC lithium-battery module supplier, serving the top 6 global notebook brands." },
+      { front: "L/EV", back: "Light Electric Vehicle — including e-bikes and e-scooters. AES-KY focuses on the European market, with customers including Merida and Giant." },
+      { front: "BBU", back: "Battery Backup Unit — server backup battery modules. AI data centers must upgrade from traditional UPS + lead-acid to lithium BBU due to GPU power and rack density." },
+      { front: "AI Data Center", back: "The root driver of the BBU surge: GB200/GB300 high-power AI servers list BBU as a standard configuration, structurally lifting demand for lithium-battery modules." },
+      { front: "Structural Growth Track", back: "A market segment driven by long-running fundamentals. Aligning your career with such tracks lets industry tailwinds amplify individual effort; the reverse demands double work for half the result." }
+    ],
+    m5_q: [
+      { q: "Who is the parent company of AES-KY (6781)?", opts: ["ASE Technology Holding (3711)", "Simplo Technology (6121), the world's largest notebook PC battery module supplier", "TSMC (2330)", "Foxconn (2317)"], ans: _A1, exp: "AES-KY was established in 2020 as a subsidiary of Simplo (6121), inheriting its parent's lithium-battery module capability and pivoting into non-IT high-margin markets." },
+      { q: "What are AES-KY's twin business engines?", opts: ["Wafer foundry + OSAT", "LEV (Light Electric Vehicles) + BBU (Battery Backup Unit for data centers)", "Smartphones + tablets", "Cloud services + software"], ans: _A1, exp: "AES-KY's two product lines are LEV (e-bikes etc.) and BBU (server backup batteries) — BBU has surged recently due to AI data center expansion." },
+      { q: "What is the root driver behind the explosion of AES-KY's BBU business?", opts: ["Smartphone market growth", "Traditional automotive industry", "AI data centers' need to upgrade power systems for high-power GPUs and high-density racks", "Agricultural electrification"], ans: _A2, exp: "AI data centers must upgrade from traditional UPS + lead-acid to in-rack lithium BBU because of GPU power and rack density. NVIDIA GB200/GB300 list BBU as standard." },
+      { q: "From a career strategy perspective, what is the core lesson of the AES-KY case?", opts: ["All industry choices are equivalent", "Choose companies aligned with structural growth tracks; tailwinds amplify your career — and the company itself must have a core capability that can keep deepening", "Only salary matters", "Prefer stable declining industries"], ans: _A1, exp: "AES-KY didn't pivot into AI after spotting the trend; it kept deepening its parent's lithium-battery capability so that when the wave came it had the readiness to catch it. Capability as root, opportunity as application." }
+    ],
+
+    // Lab
+    mlab_nav: "6. Interactive Lab",
+    mlab_title: "Interactive Lab: Bring the Strategy Architecture into Hands-On Practice",
+    mlab_desc: "Four interactive tools translating abstract architecture into concrete decision practice.",
+    mlab_labs: [
+      { title: "K/S/A Self-Assessment Dashboard", desc: "Use sliders to evaluate your Knowledge, Skills, and Attitude — see where to focus." },
+      { title: "Talent vs. Labor Salary Calculator", desc: "Enter hourly or monthly pay to see the equivalent and your distance to the Talent threshold." },
+      { title: "Industry Hierarchy Explorer", desc: "Drill from industry down to competency to build concrete intuition for the job market structure." },
+      { title: "PM/PjM Role-Fit Explorer", desc: "Tick your interests and strengths to see PM/PjM flavors worth exploring (Product / Program / Procurement / Production)." }
+    ],
+    mlab_ksa_title: "K/S/A Self-Assessment Dashboard",
+    mlab_ksa_desc: "Drag sliders to evaluate your current Knowledge, Skills, and Attitude (0–100). The system computes a composite score and provides direction.",
+    mlab_ksa_k: "Knowledge",
+    mlab_ksa_s: "Skills",
+    mlab_ksa_a: "Attitude",
+    mlab_ksa_score: "Composite Score",
+    mlab_ksa_advice_low: "Low score — prioritize coursework and hands-on projects to build a foundational K/S/A portfolio.",
+    mlab_ksa_advice_mid: "Solid foundation — pursue internships or professional competitions to gain real-world experience.",
+    mlab_ksa_advice_high: "Strong portfolio — you meet conditions to cross from Labor to Talent. Lock in industry-trend alignment.",
+
+    mlab_salary_title: "Talent vs. Labor Salary Calculator",
+    mlab_salary_desc: "Enter hourly or monthly pay; the system converts to the equivalent (basis: 22 workdays × 8 hours/month).",
+    mlab_salary_hourly: "Hourly Wage (NT$/hr)",
+    mlab_salary_monthly: "Monthly Salary (NT$/mo)",
+    mlab_salary_threshold_label: "Talent Threshold",
+    mlab_salary_status_labor: "Status: Labor (hourly worker)",
+    mlab_salary_status_talent: "Status: Talent (salaried)",
+    mlab_salary_gap: "Gap to Talent threshold",
+    mlab_salary_above: "Above the Talent threshold",
+    mlab_salary_caveat: "※ NT$40,000/month is an *average* reference figure for fresh graduates from Taiwan business / management programs. It excludes differences across industry, company, and geographic region, and does NOT include year-end bonuses, profit-sharing, performance bonuses, or benefits (health insurance, labor pension, training allowances, etc.). Actual starting pay varies significantly depending on industry conditions, company size, role type, and the individual's K/S/A portfolio.",
+
+    mlab_hier_title: "Industry Hierarchy Explorer",
+    mlab_hier_desc: "Drill down through the layers — see how 'Industry → Company → Department → Job → Competency' unfolds concretely.",
+    mlab_hier_industry: "Select Industry",
+    mlab_hier_company: "Select Company",
+    mlab_hier_dept: "Select Department",
+    mlab_hier_job: "Select Job",
+    mlab_hier_competencies: "Required Competencies (Σ Competencies)",
+    mlab_hier_data: [
+      { industry: "Power & Data Center Hardware", companies: [
+        { name: "Delta Electronics (2308)", depts: [
+          { name: "R&D", jobs: [
+            { name: "Product Manager (Power Products)", comp: ["Power electronics knowledge", "Product strategy", "Customer needs insight", "Cross-functional leadership"] },
+            { name: "Firmware Engineer", comp: ["Embedded C/C++", "Hardware signal analysis", "Debugging mindset", "Engineering math"] }
+          ]},
+          { name: "Sales", jobs: [
+            { name: "Program Manager (AI Server Power)", comp: ["AI data center knowledge", "Customer relationship management", "Technical proposals", "English communication"] }
+          ]},
+          { name: "Procurement", jobs: [
+            { name: "Procurement Manager (IC Components)", comp: ["Supplier management", "Cost analysis", "Contract negotiation", "Risk management"] }
+          ]}
+        ]},
+        { name: "AES-KY (6781, Simplo subsidiary)", depts: [
+          { name: "R&D", jobs: [
+            { name: "Lithium Battery Module Engineer", comp: ["Battery chemistry", "Power system design", "Cross-team collaboration", "Continuous learning attitude"] },
+            { name: "Product Manager (BBU Line)", comp: ["AI data center trends", "Product positioning", "Competitive analysis", "Technical literacy"] }
+          ]},
+          { name: "Sales", jobs: [
+            { name: "BBU Account Manager", comp: ["AI data center knowledge", "Customer relationship management", "English communication", "Market analysis"] }
+          ]}
+        ]},
+        { name: "Foxconn / Hon Hai (2317)", depts: [
+          { name: "Production", jobs: [
+            { name: "Production Manager (Server Assembly)", comp: ["Production scheduling", "Quality management", "Floor leadership", "Stress tolerance"] },
+            { name: "Manufacturing Engineer", comp: ["Process design", "Yield analysis", "Problem solving", "Industrial engineering basics"] }
+          ]},
+          { name: "Procurement", jobs: [
+            { name: "Procurement Manager (Electronic Parts)", comp: ["Global supply chain", "Cost control", "Supplier evaluation", "ERP systems"] }
+          ]},
+          { name: "Sales/BD", jobs: [
+            { name: "Program Manager (Cloud Customers)", comp: ["Major-account management", "Project integration", "Cross-border collaboration", "Bilingual communication"] }
+          ]}
+        ]}
+      ]},
+      { industry: "L/EV (Light Electric Vehicles)", companies: [
+        { name: "Gogoro", depts: [
+          { name: "R&D", jobs: [
+            { name: "Battery System Engineer", comp: ["Battery chemistry", "Firmware development", "Safety regulations", "Innovative thinking"] },
+            { name: "Product Manager (Swap Service)", comp: ["User experience", "Service design", "Data analysis", "Strategic thinking"] }
+          ]},
+          { name: "Sales", jobs: [
+            { name: "Channel Manager", comp: ["Sales technique", "Market analysis", "Communication", "Service mindset"] }
+          ]}
+        ]}
+      ]}
+    ],
+
+    mlab_path_title: "PM/PjM Role-Fit Explorer",
+    mlab_path_desc: "Tick the descriptions that match your current interests and strengths (multiple OK). The tool suggests a few PM or PjM flavors worth exploring and the competence portfolios behind them. This is not a ranking — it narrows your search space.",
+    mlab_path_q1: "I enjoy strategic thinking about 'what to build and why'",
+    mlab_path_q2: "I'm good at tracking schedules and ensuring on-time delivery",
+    mlab_path_q3: "I have interest or foundation in technical details (electronics, software, mechanical)",
+    mlab_path_q4: "I enjoy working with customers and external stakeholders, making proposals",
+    mlab_path_q5: "I'm good at negotiation, cost analysis, and cross-org contracts",
+    mlab_path_q6: "I can coordinate people, equipment, and quality in factory/floor settings",
+    mlab_path_q7: "I have deep interest in a specific industry (AI, semis, EV, etc.)",
+    mlab_path_q8: "I can persuade with data and market analysis",
+    mlab_path_results_title: "Roles Worth Exploring",
+    mlab_path_min_select: "Tick at least one option to see suggestions.",
+    mlab_path_role_product_pm: "Product Manager",
+    mlab_path_role_product_pm_desc: "For those who enjoy defining product direction and validating with data and market. Common in tech companies; the ladder runs from Junior PM all the way to CPO (Chief Product Officer).",
+    mlab_path_role_program_pm: "Program Manager (Marketing/Sales/CS)",
+    mlab_path_role_program_pm_desc: "For those skilled at external communication, coordinating multiple partners, and driving cross-org programs. Common in marketing, sales, and customer success departments.",
+    mlab_path_role_procurement_pm: "Procurement Manager",
+    mlab_path_role_procurement_pm_desc: "For those skilled at negotiation, cost analysis, and supplier relationships. Core role in manufacturing and large-enterprise purchasing departments.",
+    mlab_path_role_production_pm: "Production Manager",
+    mlab_path_role_production_pm_desc: "For those who can coordinate people/machines/materials/methods/environment on the factory floor. Core role at manufacturers like Foxconn and Delta.",
+    mlab_path_role_pjm: "Project Manager / PjM Entry Track",
+    mlab_path_role_pjm_desc: "For those skilled at scheduling, cross-departmental coordination, and project execution. One of the best entry points for exposure to the full product cycle. The ladder runs from PCC (Project Coordination and Control) up to PMO Director.",
+    mlab_path_role_domain_pm: "Domain PM",
+    mlab_path_role_domain_pm_desc: "For those with deep interest in a specific industry. Recommended path: accumulate 3–5 years of domain expertise in that industry first, then transition into a PM role.",
+    mlab_path_caveat: "※ This tool is for starting-point exploration only. Actual responsibilities should be confirmed via each company's JD. The same 'PM' title at Delta, AES-KY, and Foxconn means very different work.",
+
+    // Resources
+    mres_nav: "7. Learning Resources",
+    mres_title: "External Resources: Extended Learning and Career Tools",
+    mres_desc: "Curated career-planning, competence-development, and industry-trend resources aligned with PMCS-EMI.",
+    mres_groups: [
+      { title: "Career Planning Tools", links: [
+        { label: "104 Career Clinic", url: "https://guide.104.com.tw/", desc: "Career guidance from Taiwan's largest job platform — salary intel and industry analysis." },
+        { label: "LinkedIn", url: "https://www.linkedin.com", desc: "Global professional network — the core tool for building your professional brand." },
+        { label: "16Personalities (MBTI)", url: "https://www.16personalities.com/", desc: "Understand your personality bias to align Profession × Education × Interests." }
+      ]},
+      { title: "K/S/A Learning Platforms", links: [
+        { label: "Coursera", url: "https://www.coursera.org/", desc: "Top-university and corporate online courses — premium source for accumulating Knowledge." },
+        { label: "Hahow", url: "https://hahow.in/", desc: "Taiwan's local online course platform — strong for building practical Skills." },
+        { label: "Udemy", url: "https://www.udemy.com/", desc: "Global course marketplace — rich skill-building courses, frequent discounts." }
+      ]},
+      { title: "AI-Age Industry Intelligence", links: [
+        { label: "TrendForce", url: "https://www.trendforce.com/", desc: "Global research firm covering semiconductors, displays, and AI hardware." },
+        { label: "DIGITIMES", url: "https://www.digitimes.com/", desc: "Tech industry media covering HPC, data centers, L/EV, and more." },
+        { label: "iThome", url: "https://www.ithome.com.tw/", desc: "Taiwan's core media for IT and data center industries." }
+      ]},
+      { title: "PM/PjM Communities", links: [
+        { label: "PMI", url: "https://www.pmi.org/", desc: "Project Management Institute — official source of PMP certification, the standard PjM credential." },
+        { label: "Mr.PM", url: "https://medium.com/@mrpm", desc: "Chinese product manager deep-dives — PM career and decision-making field notes." },
+        { label: "Product School", url: "https://productschool.com/", desc: "World's largest product manager training community — advanced PM resources." }
+      ]}
+    ],
+
+    date: "Version 2026.04.30",
+    copyright: "For Educational Use Only",
+    architect_label: "Architect:",
+    architect_name: "Prof. Shihmin Lo",
+    architect_url: "https://www.ibs.ncnu.edu.tw/index.php/faculty/tenured-professor/299-smlo"
+  }
+};
+
+// ============== FlipCardDeck ==============
+const FlipCardDeck = ({ terms, t, moduleId, onCardRead }) => {
+  const [groupIdx, setGroupIdx] = useState(0);
+  const [flipped, setFlipped] = useState({});
+  const [readSet, setReadSet] = useState(new Set());
+  const [shownSet, setShownSet] = useState(new Set());
+  const [shuffledOrder] = useState(() =>
+    [...Array(terms.length).keys()].sort(() => Math.random() - 0.5)
+  );
+  const groupSize = 2;
+  const totalGroups = Math.ceil(terms.length / groupSize);
+  const startIdx = groupIdx * groupSize;
+  const currentCardIndices = shuffledOrder.slice(startIdx, startIdx + groupSize);
+
+  useEffect(() => {
+    const newShown = new Set(shownSet);
+    currentCardIndices.forEach(idx => newShown.add(idx));
+    if (newShown.size !== shownSet.size) setShownSet(newShown);
+  }, [groupIdx]);
+
+  const handleFlip = (origIdx) => {
+    setFlipped(f => ({ ...f, [origIdx]: !f[origIdx] }));
+    if (!readSet.has(origIdx)) {
+      const newRead = new Set(readSet); newRead.add(origIdx); setReadSet(newRead);
+      if (onCardRead) onCardRead(moduleId, newRead.size, shownSet.size, terms.length);
+    }
+  };
+
+  const statusText = t.flip_status
+    .replace('{read}', readSet.size).replace('{shown}', shownSet.size).replace('{total}', terms.length);
+
+  return (
+    <div className="mt-8">
+      <h3 className="text-lg font-bold uppercase tracking-wider text-slate-500 mb-2">{t.key_terms}</h3>
+      <p className="text-sm text-slate-400 mb-4">{statusText}</p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {currentCardIndices.map((origIdx) => {
+          const term = terms[origIdx];
+          if (!term) return null;
+          return (
+            <div key={origIdx} className="perspective cursor-pointer h-40" onClick={() => handleFlip(origIdx)}>
+              <div className={`transform-style-3d relative w-full h-full transition-transform duration-500 ${flipped[origIdx] ? 'rotate-y-180' : ''}`}>
+                <div className="backface-hidden absolute inset-0 bg-white dark:bg-slate-800 rounded-xl p-4 flex flex-col items-center justify-center border border-slate-200 dark:border-slate-700 shadow-sm">
+                  <p className="font-serif font-bold text-center text-[#004030] dark:text-[#D8C3A5] text-base">{term.front}</p>
+                  <p className="text-xs text-slate-400 mt-2">{t.flip_prompt}</p>
+                </div>
+                <div className="backface-hidden rotate-y-180 absolute inset-0 bg-[#004030] dark:bg-slate-700 rounded-xl p-4 flex items-center justify-center">
+                  <p className="text-sm text-center text-[#D8C3A5] dark:text-slate-200 leading-relaxed">{term.back}</p>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-3 mt-4">
+        <button onClick={() => { setGroupIdx(0); setFlipped({}); }}
+          className="px-4 py-2 text-sm border border-slate-300 dark:border-slate-600 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">
+          {t.flip_retry}
+        </button>
+        <button onClick={() => groupIdx < totalGroups-1 && setGroupIdx(groupIdx+1)}
+          disabled={groupIdx >= totalGroups-1}
+          className="px-4 py-2 text-sm bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-bold rounded-lg disabled:opacity-40 transition-opacity">
+          {t.flip_next}
+        </button>
+      </div>
+    </div>
+  );
+};
+
+// ============== ModuleQuiz ==============
+const ModuleQuiz = ({ questions, t, moduleId, onQuizSubmit, moduleName }) => {
+  const [selected, setSelected] = useState({});
+  const [submitted, setSubmitted] = useState({});
+  const [groupIdx, setGroupIdx] = useState(0);
+  const groupSize = 2;
+
+  const [quizIndices] = useState(() =>
+    [...Array(questions.length).keys()].sort(() => Math.random() - 0.5)
+  );
+  const totalGroups = Math.ceil(quizIndices.length / groupSize);
+
+  const [shuffledMaps] = useState(() =>
+    quizIndices.map(qIdx => {
+      const n = questions[qIdx].opts.length;
+      return [...Array(n).keys()].sort(() => Math.random() - 0.5);
+    })
+  );
+
+  const totalAnswered = Object.keys(selected).length;
+  const computeCorrect = () => {
+    let c = 0;
+    quizIndices.forEach((qIdx, qi) => {
+      if (selected[qi] === undefined) return;
+      if (shuffledMaps[qi][selected[qi]] === _d(questions[qIdx].ans)) c++;
+    });
+    return c;
+  };
+  const statusText = t.quiz_status
+    .replace('{correct}', computeCorrect())
+    .replace('{answered}', totalAnswered)
+    .replace('{total}', quizIndices.length);
+
+  const currentStart = groupIdx * groupSize;
+  const currentIndices = quizIndices.slice(currentStart, currentStart + groupSize);
+
+  const handleGroupSubmit = () => {
+    const allDone = currentIndices.every((_, i) => selected[currentStart + i] !== undefined);
+    if (!allDone) return;
+    setSubmitted(s => ({ ...s, [groupIdx]: true }));
+    if (groupIdx === totalGroups - 1 || Object.keys(submitted).length + 1 === totalGroups) {
+      const wrongQs = [];
+      let correct = 0;
+      quizIndices.forEach((qIdx, qi) => {
+        if (selected[qi] === undefined) return;
+        if (shuffledMaps[qi][selected[qi]] === _d(questions[qIdx].ans)) correct++;
+        else wrongQs.push(questions[qIdx].q);
+      });
+      onQuizSubmit(moduleId, correct, quizIndices.length, wrongQs, moduleName);
+    }
+  };
+
+  return (
+    <div className="mt-8 bg-slate-50 dark:bg-slate-900/50 rounded-2xl p-6 border border-slate-200 dark:border-slate-700">
+      <h3 className="text-lg font-bold font-serif text-[#004030] dark:text-[#D8C3A5] mb-2">{t.quiz_title}</h3>
+      <p className="text-sm text-slate-400 mb-6">{statusText}</p>
+      {currentIndices.map((qIdx, localI) => {
+        const qi = currentStart + localI;
+        const q = questions[qIdx];
+        const sMap = shuffledMaps[qi];
+        const isGrpSub = !!submitted[groupIdx];
+        return (
+          <div key={qIdx} className="mb-6">
+            <p className="font-bold mb-3">{qi+1}. {q.q}</p>
+            <div className="space-y-2">
+              {sMap.map((origIdx, dIdx) => {
+                const isCorrect = origIdx === _d(q.ans);
+                const isSel = selected[qi] === dIdx;
+                return (
+                  <button key={dIdx} onClick={() => !isGrpSub && setSelected(s => ({...s, [qi]: dIdx}))}
+                    className={`w-full text-left px-4 py-3 rounded-lg border transition-all text-sm
+                      ${isGrpSub
+                        ? isCorrect ? 'bg-green-100 border-green-500 dark:bg-green-900/30 dark:border-green-500'
+                          : isSel ? 'bg-red-100 border-red-400 dark:bg-red-900/30 dark:border-red-400' : 'border-slate-200 dark:border-slate-700'
+                        : isSel ? 'border-[#004030] dark:border-[#D8C3A5] bg-[#004030]/5 dark:bg-[#D8C3A5]/10' : 'border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                      }`}>
+                    {q.opts[origIdx]}
+                  </button>
+                );
+              })}
+            </div>
+            {isGrpSub && (
+              <p className={`mt-2 text-sm italic ${
+                shuffledMaps[qi][selected[qi]] === _d(q.ans)
+                  ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'
+              }`}>
+                {shuffledMaps[qi][selected[qi]] === _d(q.ans)
+                  ? `✓ ${t.correct}` : `✗ ${t.incorrect}`} — {t.explanation}：{q.exp}
+              </p>
+            )}
+          </div>
+        );
+      })}
+      <div className="flex items-center gap-3 flex-wrap">
+        {!submitted[groupIdx]
+          ? <button onClick={handleGroupSubmit}
+              disabled={!currentIndices.every((_,i) => selected[currentStart+i] !== undefined)}
+              className="px-6 py-2 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-bold rounded-lg disabled:opacity-40 transition-opacity">
+              {t.submit}
+            </button>
+          : <>
+              {groupIdx < totalGroups-1 && (
+                <button onClick={() => setGroupIdx(groupIdx+1)}
+                  className="px-6 py-2 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-bold rounded-lg">
+                  {t.quiz_next}
+                </button>
+              )}
+              <button onClick={() => { setGroupIdx(0); setSelected({}); setSubmitted({}); }}
+                className="px-6 py-2 border border-[#004030] dark:border-[#D8C3A5] text-[#004030] dark:text-[#D8C3A5] font-bold rounded-lg hover:bg-[#004030]/5 dark:hover:bg-[#D8C3A5]/10 transition-colors">
+                {t.quiz_retry}
+              </button>
+            </>
+        }
+      </div>
+    </div>
+  );
+};
+
+// ============== H2 / LinkCard ==============
+const H2 = ({ children, icon, number }) => (
+  <h2 className="text-2xl sm:text-3xl md:text-4xl font-serif font-black text-[#004030] dark:text-[#D8C3A5] mb-6 flex items-center gap-3 flex-wrap">
+    {icon && <span className="text-2xl">{icon}</span>}
+    {number !== undefined && <span>{number}.</span>}
+    <span>{children}</span>
+  </h2>
+);
+
+const LinkCard = ({label, url, desc}) => (
+  <a href={url} target="_blank" rel="noopener noreferrer"
+    className="block bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700 hover:border-[#004030] dark:hover:border-[#D8C3A5] hover:shadow-md transition-all group">
+    <span className="font-bold font-serif text-sm text-[#004030] dark:text-[#D8C3A5] group-hover:underline">{label}</span>
+    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mt-1">{desc}</p>
+  </a>
+);
+
+// ============== Lab 子元件（頂層宣告）==============
+
+// Lab 1: K/S/A 自評儀表板
+const LabKSA = ({ t }) => {
+  const [k, setK] = useState(50);
+  const [s, setS] = useState(50);
+  const [a, setA] = useState(50);
+  const score = Math.round((k + s + a) / 3);
+  const advice = score < 40 ? t.mlab_ksa_advice_low
+    : score < 75 ? t.mlab_ksa_advice_mid
+    : t.mlab_ksa_advice_high;
+  const Slider = ({ label, value, setValue, color }) => (
+    <div className="mb-4">
+      <div className="flex justify-between text-sm font-medium mb-2">
+        <span>{label}</span>
+        <span className={`font-bold ${color}`}>{value}</span>
+      </div>
+      <input type="range" min="0" max="100" value={value} onChange={e=>setValue(parseInt(e.target.value))}
+        className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#004030] dark:accent-[#D8C3A5]" />
+    </div>
+  );
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
+      <h4 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-2">{t.mlab_ksa_title}</h4>
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">{t.mlab_ksa_desc}</p>
+      <Slider label={t.mlab_ksa_k} value={k} setValue={setK} color="text-blue-600 dark:text-blue-400" />
+      <Slider label={t.mlab_ksa_s} value={s} setValue={setS} color="text-purple-600 dark:text-purple-400" />
+      <Slider label={t.mlab_ksa_a} value={a} setValue={setA} color="text-amber-600 dark:text-amber-400" />
+      <div className="mt-6 p-4 bg-[#004030]/5 dark:bg-[#D8C3A5]/10 rounded-lg border-l-4 border-[#D8C3A5]">
+        <div className="flex justify-between items-center mb-2">
+          <span className="text-sm font-medium">{t.mlab_ksa_score}</span>
+          <span className="text-3xl font-black font-serif text-[#004030] dark:text-[#D8C3A5]">{score}</span>
+        </div>
+        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{advice}</p>
+      </div>
+    </div>
+  );
+};
+
+// Lab 2: 薪資換算機
+const LabSalary = ({ t }) => {
+  const HOURS_PER_MONTH = 22 * 8;
+  const TALENT_THRESHOLD = 40000;
+  // 使用字串 state，允許輸入欄位為空，避免 "0 卡位" 的 bug
+  const [hourlyStr, setHourlyStr] = useState('196');
+  const [monthlyStr, setMonthlyStr] = useState('40000');
+  const [mode, setMode] = useState('hourly');
+
+  // 數值轉換（空字串視為 0 但不寫回 state）
+  const hourly = parseInt(hourlyStr, 10) || 0;
+  const monthly = parseInt(monthlyStr, 10) || 0;
+
+  // 雙向同步：當其中一邊變動，自動更新另一邊
+  useEffect(() => {
+    if (mode === 'hourly') {
+      setMonthlyStr(String(Math.round(hourly * HOURS_PER_MONTH)));
+    }
+  }, [hourlyStr, mode]);
+  useEffect(() => {
+    if (mode === 'monthly') {
+      setHourlyStr(String(Math.round(monthly / HOURS_PER_MONTH)));
+    }
+  }, [monthlyStr, mode]);
+
+  const isTalent = monthly >= TALENT_THRESHOLD;
+  const gap = TALENT_THRESHOLD - monthly;
+
+  // 只允許數字輸入，並保留空字串以便使用者完整刪除後重新輸入
+  const sanitizeNum = (v) => v.replace(/[^\d]/g, '');
+
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
+      <h4 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-2">{t.mlab_salary_title}</h4>
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">{t.mlab_salary_desc}</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium mb-2">{t.mlab_salary_hourly}</label>
+          <input type="text" inputMode="numeric" value={hourlyStr}
+            onFocus={() => setMode('hourly')}
+            onChange={e => { setMode('hourly'); setHourlyStr(sanitizeNum(e.target.value)); }}
+            className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 focus:border-[#004030] dark:focus:border-[#D8C3A5] outline-none" />
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-2">{t.mlab_salary_monthly}</label>
+          <input type="text" inputMode="numeric" value={monthlyStr}
+            onFocus={() => setMode('monthly')}
+            onChange={e => { setMode('monthly'); setMonthlyStr(sanitizeNum(e.target.value)); }}
+            className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 focus:border-[#004030] dark:focus:border-[#D8C3A5] outline-none" />
+        </div>
+      </div>
+      <div className={`mt-4 p-4 rounded-lg border-l-4 ${isTalent ? 'bg-green-50 dark:bg-green-900/20 border-green-500' : 'bg-amber-50 dark:bg-amber-900/20 border-amber-500'}`}>
+        <p className="font-bold text-base mb-1">{isTalent ? t.mlab_salary_status_talent : t.mlab_salary_status_labor}</p>
+        <p className="text-sm">
+          {t.mlab_salary_threshold_label}: NT$ {TALENT_THRESHOLD.toLocaleString()}/mo
+        </p>
+        <p className="text-sm mt-1 text-slate-600 dark:text-slate-300">
+          {isTalent ? t.mlab_salary_above : `${t.mlab_salary_gap}: NT$ ${gap.toLocaleString()}`}
+        </p>
+      </div>
+      <div className="mt-3 p-3 rounded-lg bg-slate-100 dark:bg-slate-700/40 border border-slate-300 dark:border-slate-600">
+        <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300 italic">
+          {t.mlab_salary_caveat}
+        </p>
+      </div>
+    </div>
+  );
+};
+
+// Stable Sel sub-component for LabHierarchy (hoisted to avoid remount-on-render)
+const HierSel = ({ label, value, options, onChange }) => (
+  <div className="mb-3">
+    <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">{label}</label>
+    <select value={value} onChange={e=>onChange(parseInt(e.target.value))}
+      className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm">
+      {options.map((o, i) => <option key={i} value={i}>{o}</option>)}
+    </select>
+  </div>
+);
+
+// Lab 3: 產業階層導覽器
+const LabHierarchy = ({ t }) => {
+  const data = t.mlab_hier_data;
+  const [iIdx, setIIdx] = useState(0);
+  const [cIdx, setCIdx] = useState(0);
+  const [dIdx, setDIdx] = useState(0);
+  const [jIdx, setJIdx] = useState(0);
+
+  const industry = data[iIdx];
+  const company = industry?.companies[cIdx] || industry?.companies[0];
+  const dept = company?.depts[dIdx] || company?.depts[0];
+  const job = dept?.jobs[jIdx] || dept?.jobs[0];
+
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
+      <h4 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-2">{t.mlab_hier_title}</h4>
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">{t.mlab_hier_desc}</p>
+      <HierSel label={t.mlab_hier_industry} value={iIdx} options={data.map(d=>d.industry)} onChange={(v)=>{setIIdx(v); setCIdx(0); setDIdx(0); setJIdx(0);}} />
+      <HierSel label={t.mlab_hier_company} value={cIdx} options={industry.companies.map(c=>c.name)} onChange={(v)=>{setCIdx(v); setDIdx(0); setJIdx(0);}} />
+      <HierSel label={t.mlab_hier_dept} value={dIdx} options={company.depts.map(d=>d.name)} onChange={(v)=>{setDIdx(v); setJIdx(0);}} />
+      <HierSel label={t.mlab_hier_job} value={jIdx} options={dept.jobs.map(j=>j.name)} onChange={setJIdx} />
+      <div className="mt-4 p-4 bg-[#004030]/5 dark:bg-[#D8C3A5]/10 rounded-lg border-l-4 border-[#D8C3A5]">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">{t.mlab_hier_competencies}</p>
+        <div className="flex flex-wrap gap-2">
+          {(job?.comp || []).map((c, i) => (
+            <span key={i} className="px-3 py-1 bg-[#004030] text-[#D8C3A5] dark:bg-[#D8C3A5] dark:text-[#004030] rounded-full text-xs font-medium">{c}</span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Lab 4: PM/PjM 角色適配探索器
+const LabPath = ({ t }) => {
+  // 8 個興趣/特質維度
+  const [conds, setConds] = useState([false, false, false, false, false, false, false, false]);
+  const labels = [t.mlab_path_q1, t.mlab_path_q2, t.mlab_path_q3, t.mlab_path_q4,
+                  t.mlab_path_q5, t.mlab_path_q6, t.mlab_path_q7, t.mlab_path_q8];
+
+  // 每個 trait 對應到適合的角色（多對多映射）
+  // 0: 策略思考 → Product PM, Domain PM
+  // 1: 時程管控 → PjM, Production PM
+  // 2: 技術興趣 → Product PM, Domain PM
+  // 3: 對外溝通 → Program PM, Procurement PM
+  // 4: 談判/成本 → Procurement PM
+  // 5: 現場協調 → Production PM, PjM
+  // 6: 產業深度 → Domain PM, Product PM
+  // 7: 數據分析 → Product PM, Program PM
+  const roleScores = {
+    product_pm: (conds[0]?2:0) + (conds[2]?1:0) + (conds[6]?1:0) + (conds[7]?2:0),
+    program_pm: (conds[3]?2:0) + (conds[7]?1:0),
+    procurement_pm: (conds[3]?1:0) + (conds[4]?3:0),
+    production_pm: (conds[1]?1:0) + (conds[5]?3:0),
+    pjm: (conds[1]?3:0) + (conds[5]?1:0),
+    domain_pm: (conds[0]?1:0) + (conds[2]?1:0) + (conds[6]?3:0),
+  };
+
+  const totalSelected = conds.filter(Boolean).length;
+
+  // 從高分開始，取得分 > 0 的所有角色，最多顯示 3 個
+  const ranked = [
+    { key: 'product_pm', score: roleScores.product_pm, name: t.mlab_path_role_product_pm, desc: t.mlab_path_role_product_pm_desc, color: 'border-purple-500 bg-purple-50 dark:bg-purple-900/20' },
+    { key: 'program_pm', score: roleScores.program_pm, name: t.mlab_path_role_program_pm, desc: t.mlab_path_role_program_pm_desc, color: 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' },
+    { key: 'procurement_pm', score: roleScores.procurement_pm, name: t.mlab_path_role_procurement_pm, desc: t.mlab_path_role_procurement_pm_desc, color: 'border-emerald-500 bg-emerald-50 dark:bg-emerald-900/20' },
+    { key: 'production_pm', score: roleScores.production_pm, name: t.mlab_path_role_production_pm, desc: t.mlab_path_role_production_pm_desc, color: 'border-amber-500 bg-amber-50 dark:bg-amber-900/20' },
+    { key: 'pjm', score: roleScores.pjm, name: t.mlab_path_role_pjm, desc: t.mlab_path_role_pjm_desc, color: 'border-cyan-500 bg-cyan-50 dark:bg-cyan-900/20' },
+    { key: 'domain_pm', score: roleScores.domain_pm, name: t.mlab_path_role_domain_pm, desc: t.mlab_path_role_domain_pm_desc, color: 'border-rose-500 bg-rose-50 dark:bg-rose-900/20' },
+  ].filter(r => r.score > 0).sort((a, b) => b.score - a.score).slice(0, 3);
+
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl p-6 border border-slate-200 dark:border-slate-700">
+      <h4 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-2">{t.mlab_path_title}</h4>
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">{t.mlab_path_desc}</p>
+      <div className="space-y-2 mb-4">
+        {labels.map((lb, i) => (
+          <label key={i} className="flex items-start gap-2 cursor-pointer p-2 hover:bg-slate-50 dark:hover:bg-slate-700/50 rounded">
+            <input type="checkbox" checked={conds[i]} onChange={e=>{
+              const nc = [...conds]; nc[i] = e.target.checked; setConds(nc);
+            }} className="mt-1 accent-[#004030] dark:accent-[#D8C3A5]" />
+            <span className="text-sm">{lb}</span>
+          </label>
+        ))}
+      </div>
+
+      {totalSelected === 0 ? (
+        <div className="p-4 rounded-lg border-l-4 border-slate-300 bg-slate-50 dark:bg-slate-700/30">
+          <p className="text-sm text-slate-600 dark:text-slate-400 italic">{t.mlab_path_min_select}</p>
+        </div>
+      ) : (
+        <>
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">{t.mlab_path_results_title}</p>
+          <div className="space-y-3">
+            {ranked.map((r, i) => (
+              <div key={r.key} className={`p-4 rounded-lg border-l-4 ${r.color}`}>
+                <div className="flex items-baseline gap-2 mb-1">
+                  <span className="text-xs font-mono text-slate-500">#{i+1}</span>
+                  <p className="font-bold text-base">{r.name}</p>
+                </div>
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">{r.desc}</p>
+              </div>
+            ))}
+          </div>
+          <p className="text-xs italic text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">{t.mlab_path_caveat}</p>
+        </>
+      )}
+    </div>
+  );
+};
+
+
+// ============== App 主程式 ==============
+function App() {
+  const LS_KEY = 'CSA_SPA_analytics';
+  const LS_STU = 'CSA_SPA_student';
+  const loadLS = (key, fb) => { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fb; } catch { return fb; } };
+
+  const [lang, setLang] = useState('en');
+  const [isDark, setIsDark] = useState(true);
+  const [module, setModule] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [ttsState, setTtsState] = useState('idle');
+  const [studentInfo, setStudentInfo] = useState(() => loadLS(LS_STU, { group:'', dept:'', id:'', nameEn:'', nameZh:'' }));
+  const [analytics, setAnalytics] = useState(() => loadLS(LS_KEY, {
+    time: Array(TOTAL).fill(0),
+    clicks: Array(TOTAL).fill(0),
+    quizCorrect: Array(TOTAL).fill(0),
+    quizTotal: Array(TOTAL).fill(0),
+    cardsRead: Array(TOTAL).fill(0),
+    cardsTotal: Array(TOTAL).fill(0),
+    wrongTopics: {}
+  }));
+  const menuRef = useRef(null);
+  const t = dict[lang];
+
+  useEffect(() => { document.documentElement.classList.toggle('dark', isDark); }, [isDark]);
+  useEffect(() => { try { localStorage.setItem(LS_KEY, JSON.stringify(analytics)); } catch {} }, [analytics]);
+  useEffect(() => { try { localStorage.setItem(LS_STU, JSON.stringify(studentInfo)); } catch {} }, [studentInfo]);
+
+  // 模組切換時捲回頂部
+  useEffect(() => { window.scrollTo({top:0, behavior:'smooth'}); }, [module]);
+
+  // 累計停留時間
+  useEffect(() => {
+    const start = Date.now();
+    return () => {
+      const elapsed = Math.round((Date.now() - start) / 1000);
+      setAnalytics(a => {
+        const nt = [...a.time]; nt[module] = (nt[module] || 0) + elapsed;
+        return { ...a, time: nt };
+      });
+    };
+  }, [module]);
+
+  // 點擊計數
+  useEffect(() => {
+    const handler = () => {
+      setAnalytics(a => {
+        const nc = [...a.clicks]; nc[module] = (nc[module] || 0) + 1;
+        return { ...a, clicks: nc };
+      });
+    };
+    document.addEventListener('click', handler);
+    return () => document.removeEventListener('click', handler);
+  }, [module]);
+
+  // 漢堡選單外部點擊收合
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handler = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false); };
+    document.addEventListener('click', handler);
+    return () => document.removeEventListener('click', handler);
+  }, [menuOpen]);
+
+  // TTS 停止 on unmount
+  useEffect(() => () => { try { speechSynthesis.cancel(); } catch {} }, []);
+
+  const handleQuizSubmit = (mid, correct, total, wrongQs, moduleName) => {
+    setAnalytics(a => {
+      const qc = [...a.quizCorrect], qt = [...a.quizTotal];
+      qc[mid] = correct; qt[mid] = total;
+      const wt = { ...a.wrongTopics }; wt[mid] = wrongQs || [];
+      return { ...a, quizCorrect: qc, quizTotal: qt, wrongTopics: wt };
+    });
+  };
+  const handleCardRead = (mid, readCount, shownCount, totalCount) => {
+    setAnalytics(a => {
+      const cr = [...a.cardsRead], ct = [...a.cardsTotal];
+      cr[mid] = readCount; ct[mid] = totalCount;
+      return { ...a, cardsRead: cr, cardsTotal: ct };
+    });
+  };
+
+  // ============== 模組清單（含 icon + nav）==============
+  const modulesList = useMemo(() => {
+    const list = [];
+    list.push({ id: 0, num: '0', title: t.m0_nav, icon: <IconHome size={18}/> });
+    const learnIcons = [<IconFlag size={18}/>, <IconLayers size={18}/>, <IconBriefcase size={18}/>, <IconUsers size={18}/>, <IconCpu size={18}/>];
+    for (let i = 1; i <= NUM_LEARN; i++) {
+      list.push({ id: i, num: String(i), title: t[`m${i}_nav`], icon: learnIcons[i-1] });
+    }
+    list.push({ id: IDX_LAB, num: String(IDX_LAB), title: t.mlab_nav, icon: <IconFlask size={18}/> });
+    list.push({ id: IDX_RES, num: String(IDX_RES), title: t.mres_nav, icon: <IconGlobe size={18}/> });
+    list.push({ id: IDX_ANA, num: String(IDX_ANA), title: t.analytics_title, icon: <IconActivity size={18}/> });
+    return list;
+  }, [t]);
+
+  // ============== TTS handler ==============
+  const handleTTS = (action) => {
+    if (!('speechSynthesis' in window)) return;
+    if (action === 'stop') { speechSynthesis.cancel(); setTtsState('idle'); return; }
+    if (action === 'pause') { speechSynthesis.pause(); setTtsState('paused'); return; }
+    if (action === 'play') {
+      if (ttsState === 'paused') { speechSynthesis.resume(); setTtsState('playing'); return; }
+      speechSynthesis.cancel();
+      const sep = lang === 'zh' ? '。 ' : '. ';
+      let texts = [];
+      if (module === 0) {
+        texts = [t.m0_title, t.m0_intro, t.m0_why, t.m0_why_desc,
+          ...(t.m0_stats||[]).map(s=>`${s.label}: ${s.val}`),
+          ...(t.m0_modules||[]).map(m=>`${m.title}. ${m.desc}`)
+        ];
+      } else if (module >= 1 && module <= NUM_LEARN) {
+        const mk = `m${module}`;
+        texts = [t[`${mk}_title`], t[`${mk}_overview`],
+          ...(t[`${mk}_highlights`]||[]),
+          ...[1,2,3,4,5].map(n=>t[`${mk}_p${n}`]).filter(Boolean),
+          t[`${mk}_wrapup`],
+          ...(t[`${mk}_terms`]||[]).flatMap(tm=>[tm.front, tm.back])
+        ];
+      } else if (module === IDX_LAB) {
+        texts = [t.mlab_title, t.mlab_desc, ...(t.mlab_labs||[]).map(l=>`${l.title}. ${l.desc||''}`)];
+      } else if (module === IDX_RES) {
+        texts = [t.mres_title, t.mres_desc];
+        (t.mres_groups||[]).forEach(g => { texts.push(g.title); g.links.forEach(l => texts.push(`${l.label}. ${l.desc}`)); });
+      } else if (module === IDX_ANA) {
+        const tc = analytics.quizCorrect.reduce((a,b)=>a+b,0);
+        const ta = analytics.quizTotal.reduce((a,b)=>a+b,0);
+        const oa = ta>0 ? Math.round(tc/ta*100) : 0;
+        const wk = [];
+        for (let i=1;i<=NUM_LEARN;i++) {
+          if (analytics.quizTotal[i]>0) {
+            const a = Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100);
+            if (a<75) wk.push({name:modulesList[i].title,acc:a});
+          }
+        }
+        wk.sort((a,b)=>a.acc-b.acc);
+        texts = [t.analytics_title, t.analytics_desc,
+          `${t.analytics_total_time}: ${analytics.time.reduce((a,b)=>a+b,0)}${t.analytics_sec}`,
+          `${t.analytics_total_clicks}: ${analytics.clicks.reduce((a,b)=>a+b,0)}${t.analytics_times}`,
+          `${t.analytics_overall_acc}: ${oa}%`
+        ];
+        if (wk.length) { texts.push(t.analytics_wp_tts_intro); wk.forEach(w=>texts.push(t.analytics_wp_tts_module.replace('{name}',w.name).replace('{acc}',w.acc))); }
+        else if (ta>0) texts.push(t.analytics_wp_tts_allpass);
+      }
+      texts = texts.filter(Boolean);
+      const utt = new SpeechSynthesisUtterance(texts.join(sep));
+      utt.rate = 0.95;
+      const voices = speechSynthesis.getVoices();
+      if (lang==='zh') {
+        const v = voices.find(v=>v.lang==='zh-TW'&&v.name.includes('Yating'))||voices.find(v=>v.lang==='zh-TW')||voices.find(v=>v.lang.startsWith('zh'));
+        if (v) utt.voice = v; utt.lang = 'zh-TW';
+      } else {
+        const v = voices.find(v=>v.lang==='en-GB'&&(v.name.includes('Male')||v.name.includes('Daniel')))||voices.find(v=>v.lang==='en-GB')||voices.find(v=>v.lang.startsWith('en'));
+        if (v) utt.voice = v; utt.lang = 'en-GB';
+      }
+      utt.onend = () => setTtsState('idle');
+      utt.onerror = () => setTtsState('idle');
+      speechSynthesis.speak(utt);
+      setTtsState('playing');
+    }
+  };
+
+  // ============== CSV Export ==============
+  const exportCSV = () => {
+    const BOM = '\uFEFF';
+    const lines = [];
+    lines.push(['Group','Dept','StudentID','NameEn','NameZh','ExportDate'].join(','));
+    const today = new Date().toISOString().slice(0,10);
+    lines.push([studentInfo.group, studentInfo.dept, studentInfo.id, studentInfo.nameEn, studentInfo.nameZh, today].join(','));
+    lines.push('');
+    lines.push(['Module','TimeSec','Clicks','CorrectAns','TotalAns','CardsRead','CardsTotal','Accuracy','WrongQuestions'].join(','));
+    modulesList.forEach((m, idx) => {
+      const acc = analytics.quizTotal[idx] > 0 ? Math.round(analytics.quizCorrect[idx]/analytics.quizTotal[idx]*100) : '';
+      const wq = (analytics.wrongTopics[idx]||[]).join(' | ').replace(/,/g, '；');
+      lines.push([
+        `"${m.title}"`,
+        analytics.time[idx]||0,
+        analytics.clicks[idx]||0,
+        analytics.quizCorrect[idx]||0,
+        analytics.quizTotal[idx]||0,
+        analytics.cardsRead[idx]||0,
+        analytics.cardsTotal[idx]||0,
+        acc===''?'':acc+'%',
+        `"${wq}"`
+      ].join(','));
+    });
+    const csv = BOM + lines.join('\n');
+    const filename = `${dict.zh.brand} ${dict.zh.title}_${studentInfo.nameEn||'NA'} ${studentInfo.nameZh||'NA'}_${today.replace(/-/g,'')}.csv`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const formComplete = studentInfo.group && studentInfo.dept && studentInfo.id && studentInfo.nameEn && studentInfo.nameZh;
+
+
+  // ============== 渲染各模組內容 ==============
+  const renderModule = () => {
+    if (module === 0) return renderM0();
+    if (module >= 1 && module <= NUM_LEARN) return renderLearn(module);
+    if (module === IDX_LAB) return renderLab();
+    if (module === IDX_RES) return renderResources();
+    if (module === IDX_ANA) return renderAnalytics();
+    return null;
+  };
+
+  // M0: Executive Summary
+  const renderM0 = () => (
+    <div className="space-y-8 animate-fade-in">
+      {/* Hero Banner */}
+      <div className="relative bg-gradient-to-br from-[#004030] to-[#004030]/80 dark:from-slate-800 dark:to-slate-900 rounded-3xl p-8 md:p-12 overflow-hidden border border-[#D8C3A5]/30">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-[#D8C3A5]/10 rounded-full blur-3xl"></div>
+        <div className="absolute bottom-0 left-0 w-48 h-48 bg-[#D8C3A5]/5 rounded-full blur-2xl"></div>
+        <div className="relative">
+          <p className="text-xs font-bold tracking-[0.3em] text-[#D8C3A5] mb-3">CAREER STRATEGY ARCHITECTURE</p>
+          <h1 className="text-3xl md:text-5xl font-serif font-black text-white mb-4 leading-tight">{t.m0_title}</h1>
+          <p className="text-base md:text-lg text-[#D8C3A5]/90 leading-relaxed max-w-4xl">{t.m0_intro}</p>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {t.m0_stats.map((s, i) => (
+          <div key={i} className="bg-white dark:bg-slate-800 rounded-2xl p-5 border border-slate-200 dark:border-slate-700 text-center">
+            <p className="text-3xl md:text-4xl font-black font-serif text-[#004030] dark:text-[#D8C3A5] mb-1">{s.val}</p>
+            <p className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400">{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Why */}
+      <div className="bg-[#D8C3A5]/10 dark:bg-[#D8C3A5]/5 rounded-2xl p-6 border-l-4 border-[#D8C3A5]">
+        <h3 className="font-serif font-bold text-xl text-[#004030] dark:text-[#D8C3A5] mb-2 flex items-center gap-2">
+          <IconAlertTriangle size={22} /> {t.m0_why}
+        </h3>
+        <p className="leading-relaxed text-slate-700 dark:text-slate-300">{t.m0_why_desc}</p>
+      </div>
+
+      {/* Module Preview */}
+      <div>
+        <h3 className="font-serif font-bold text-xl text-[#004030] dark:text-[#D8C3A5] mb-4">Module Preview</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {t.m0_modules.map((m, i) => (
+            <button key={i} onClick={() => setModule(i+1)}
+              className="text-left bg-white dark:bg-slate-800 rounded-xl p-5 border border-slate-200 dark:border-slate-700 hover:border-[#004030] dark:hover:border-[#D8C3A5] hover:shadow-md transition-all group">
+              <div className="flex items-start gap-4">
+                <span className="text-2xl font-black font-serif text-[#D8C3A5]">{m.num}</span>
+                <div className="flex-1">
+                  <h4 className="font-bold font-serif text-base text-[#004030] dark:text-[#D8C3A5] mb-1 group-hover:underline">{m.title}</h4>
+                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{m.desc}</p>
+                </div>
+                <IconChevronRight size={20} className="text-slate-400 group-hover:text-[#004030] dark:group-hover:text-[#D8C3A5] mt-1" />
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* CTA */}
+      <div className="text-center">
+        <button onClick={() => setModule(1)}
+          className="inline-flex items-center gap-2 px-8 py-4 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-bold text-lg rounded-full hover:shadow-xl transition-shadow">
+          {t.m0_start}
+        </button>
+      </div>
+
+      {/* Bottom Nav */}
+      <div className="mt-12 flex justify-between items-center pt-8 border-t border-slate-300 dark:border-slate-700">
+        <button disabled className="px-4 py-2 disabled:opacity-0">{t.nav_prev}</button>
+        <button onClick={() => setModule(1)}
+          className="px-4 py-2 text-sm font-medium text-[#004030] dark:text-[#D8C3A5] hover:underline">{t.nav_next} →</button>
+      </div>
+    </div>
+  );
+
+  // ============== M1–M{N} 學習模組 ==============
+  const renderLearn = (n) => {
+    const mk = `m${n}`;
+    const m = modulesList[n];
+    return (
+      <div className="space-y-6 text-base md:text-lg leading-relaxed text-slate-700 dark:text-slate-300 animate-fade-in">
+        <H2 icon={m.icon} number={m.num}>{t[`${mk}_title`]}</H2>
+
+        {/* Overview */}
+        <div className="bg-[#004030]/5 dark:bg-[#D8C3A5]/5 rounded-xl p-5 border-l-4 border-[#D8C3A5]">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-2">{t.overview_label}</h3>
+          <p>{t[`${mk}_overview`]}</p>
+        </div>
+
+        {/* Highlights */}
+        <div>
+          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">{t.highlights_label}</h3>
+          <div className="flex flex-wrap gap-2">
+            {(t[`${mk}_highlights`]||[]).map((h,i) => (
+              <span key={i} className="px-3 py-1 bg-[#004030]/10 dark:bg-[#D8C3A5]/10 text-[#004030] dark:text-[#D8C3A5] rounded-full text-sm font-medium">{h}</span>
+            ))}
+          </div>
+        </div>
+
+        {/* Deep Dive */}
+        <div className="space-y-4">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-1">{t.deep_dive_label}</h3>
+          <p>{t[`${mk}_p1`]}</p>
+          <p className="p-4 bg-slate-100 dark:bg-slate-800 rounded-lg italic font-serif">{t[`${mk}_p2`]}</p>
+          <p>{t[`${mk}_p3`]}</p>
+        </div>
+
+        {/* SVG (per module) */}
+        <div className="flex justify-center my-6">{renderModuleSVG(n)}</div>
+
+        {/* FlipCards */}
+        <FlipCardDeck key={`cards-${n}-${lang}`} terms={t[`${mk}_terms`]||[]} t={t} moduleId={n} onCardRead={handleCardRead} />
+
+        {/* Wrap-up */}
+        <div className="bg-slate-100 dark:bg-slate-800 rounded-xl p-5 border-l-4 border-[#004030] dark:border-[#D8C3A5] mt-8">
+          <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 mb-2">{t.wrapup_label}</h3>
+          <p className="italic">{t[`${mk}_wrapup`]}</p>
+        </div>
+
+        {/* Quiz */}
+        <ModuleQuiz key={`quiz-${n}-${lang}`} questions={t[`${mk}_q`]||[]} t={t} moduleId={n} onQuizSubmit={handleQuizSubmit} moduleName={t[`${mk}_title`]} />
+
+        {/* Bottom Nav */}
+        <div className="mt-12 flex justify-between items-center pt-8 border-t border-slate-300 dark:border-slate-700">
+          <button onClick={() => setModule(Math.max(0, module-1))}
+            className="px-4 py-2 text-sm font-medium text-[#004030] dark:text-[#D8C3A5] hover:underline">← {t.nav_prev}</button>
+          <button onClick={() => setModule(Math.min(TOTAL-1, module+1))}
+            className="px-4 py-2 text-sm font-medium text-[#004030] dark:text-[#D8C3A5] hover:underline">{t.nav_next} →</button>
+        </div>
+      </div>
+    );
+  };
+
+  // ============== 各模組 SVG ==============
+  const renderModuleSVG = (n) => {
+    if (n === 1) return svgStrategy();
+    if (n === 2) return svgKSA();
+    if (n === 3) return svgHierarchy();
+    if (n === 4) return svgPmPjm();
+    if (n === 5) return svgEcosystem();
+    return null;
+  };
+
+
+  // ============== SVG 1: 策略本質與權衡（M1）==============
+  const svgStrategy = () => (
+    <svg viewBox="0 0 700 320" className="w-full max-w-2xl h-auto" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="balanceGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#004030" stopOpacity="0.8"/>
+          <stop offset="50%" stopColor="#D8C3A5"/>
+          <stop offset="100%" stopColor="#004030" stopOpacity="0.8"/>
+        </linearGradient>
+      </defs>
+      {/* Center triangle - Career Strategy */}
+      <polygon points="350,40 280,180 420,180" fill="#004030" opacity="0.9"/>
+      <text x="350" y="120" textAnchor="middle" fill="#D8C3A5" fontSize="16" fontWeight="800" fontFamily="serif">Career</text>
+      <text x="350" y="145" textAnchor="middle" fill="#D8C3A5" fontSize="16" fontWeight="800" fontFamily="serif">Strategy</text>
+
+      {/* Left circle - Passion */}
+      <circle cx="120" cy="200" r="70" fill="#D8C3A5" opacity="0.6"/>
+      <text x="120" y="195" textAnchor="middle" fill="#004030" fontSize="14" fontWeight="700">Passion</text>
+      <text x="120" y="215" textAnchor="middle" fill="#004030" fontSize="11">Long Term</text>
+
+      {/* Right circle - Living */}
+      <circle cx="580" cy="200" r="70" fill="#004030" opacity="0.5"/>
+      <text x="580" y="195" textAnchor="middle" fill="#fff" fontSize="14" fontWeight="700">Living</text>
+      <text x="580" y="215" textAnchor="middle" fill="#fff" fontSize="11">Short Term</text>
+
+      {/* Balance line */}
+      <line x1="120" y1="200" x2="580" y2="200" stroke="url(#balanceGrad)" strokeWidth="3" strokeDasharray="6,4"/>
+
+      {/* Labels */}
+      <text x="350" y="260" textAnchor="middle" fill="currentColor" fontSize="12" fontWeight="600">Trade-off &amp; Dynamic Balance</text>
+
+      {/* Three alignments */}
+      <text x="200" y="295" textAnchor="middle" fill="currentColor" fontSize="10">Profession</text>
+      <text x="350" y="295" textAnchor="middle" fill="currentColor" fontSize="10">Education</text>
+      <text x="500" y="295" textAnchor="middle" fill="currentColor" fontSize="10">Interests</text>
+      <line x1="160" y1="285" x2="540" y2="285" stroke="currentColor" strokeWidth="1" opacity="0.3"/>
+    </svg>
+  );
+
+  // ============== SVG 2: K/S/A 三角（M2）==============
+  const svgKSA = () => (
+    <svg viewBox="0 0 600 380" className="w-full max-w-2xl h-auto" xmlns="http://www.w3.org/2000/svg">
+      {/* Triangle */}
+      <polygon points="300,40 90,310 510,310" fill="#004030" opacity="0.1" stroke="#004030" strokeWidth="2"/>
+
+      {/* Inner triangle */}
+      <polygon points="300,120 180,290 420,290" fill="#D8C3A5" opacity="0.4" stroke="#D8C3A5" strokeWidth="2"/>
+
+      {/* Three corners */}
+      <circle cx="300" cy="40" r="32" fill="#004030"/>
+      <text x="300" y="35" textAnchor="middle" fill="#D8C3A5" fontSize="18" fontWeight="800">K</text>
+      <text x="300" y="55" textAnchor="middle" fill="#D8C3A5" fontSize="9">Knowledge</text>
+
+      <circle cx="90" cy="310" r="32" fill="#004030"/>
+      <text x="90" y="305" textAnchor="middle" fill="#D8C3A5" fontSize="18" fontWeight="800">S</text>
+      <text x="90" y="325" textAnchor="middle" fill="#D8C3A5" fontSize="9">Skills</text>
+
+      <circle cx="510" cy="310" r="32" fill="#004030"/>
+      <text x="510" y="305" textAnchor="middle" fill="#D8C3A5" fontSize="18" fontWeight="800">A</text>
+      <text x="510" y="325" textAnchor="middle" fill="#D8C3A5" fontSize="9">Attitude</text>
+
+      {/* Center: Competence */}
+      <text x="300" y="220" textAnchor="middle" fill="currentColor" fontSize="16" fontWeight="800" fontFamily="serif">Competence</text>
+      <text x="300" y="240" textAnchor="middle" fill="currentColor" fontSize="11">= f(K, S, A)</text>
+
+      {/* Salary indicators */}
+      <rect x="30" y="350" width="200" height="22" fill="#dc2626" opacity="0.15" rx="4"/>
+      <text x="130" y="365" textAnchor="middle" fill="#dc2626" fontSize="11" fontWeight="600">Labor: ~NT$196/hr</text>
+
+      <rect x="370" y="350" width="200" height="22" fill="#16a34a" opacity="0.15" rx="4"/>
+      <text x="470" y="365" textAnchor="middle" fill="#16a34a" fontSize="11" fontWeight="600">Talent: NT$40,000+/mo</text>
+    </svg>
+  );
+
+  // ============== SVG 3: 五層階層（M3）==============
+  const svgHierarchy = () => (
+    <svg viewBox="0 0 700 380" className="w-full max-w-2xl h-auto" xmlns="http://www.w3.org/2000/svg">
+      {/* 5 levels */}
+      {[
+        { y: 30, w: 600, label: 'Industry', desc: 'Σ Companies', color: '#004030' },
+        { y: 90, w: 500, label: 'Companies', desc: '產銷人發財 5 functions', color: '#0f5942' },
+        { y: 150, w: 400, label: 'Departments', desc: 'Production / Sales / HR / R&D / Finance', color: '#1f7355' },
+        { y: 210, w: 300, label: 'Jobs', desc: 'JD = Σ Required K/S/A', color: '#2e8c68' },
+        { y: 270, w: 200, label: 'Competencies', desc: 'K · S · A', color: '#D8C3A5' }
+      ].map((lvl, i) => {
+        const x = (700 - lvl.w) / 2;
+        return (
+          <g key={i}>
+            <rect x={x} y={lvl.y} width={lvl.w} height="50" rx="8" fill={lvl.color} opacity={i===4 ? 1 : 0.85}/>
+            <text x="350" y={lvl.y + 22} textAnchor="middle" fill={i===4?'#004030':'#fff'} fontSize="14" fontWeight="800">{lvl.label}</text>
+            <text x="350" y={lvl.y + 40} textAnchor="middle" fill={i===4?'#004030':'#D8C3A5'} fontSize="10">{lvl.desc}</text>
+            {i < 4 && <line x1="350" y1={lvl.y + 50} x2="350" y2={lvl.y + 60} stroke="currentColor" strokeWidth="2" markerEnd="url(#csaArrow)"/>}
+          </g>
+        );
+      })}
+      <defs>
+        <marker id="csaArrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <text x="350" y="355" textAnchor="middle" fill="currentColor" fontSize="12" fontStyle="italic">Drill down to position your career precisely</text>
+    </svg>
+  );
+
+  // ============== SVG 4: PM vs PjM（M4）==============
+  const svgPmPjm = () => (
+    <svg viewBox="0 0 700 440" className="w-full max-w-2xl h-auto" xmlns="http://www.w3.org/2000/svg">
+      {/* Title */}
+      <text x="350" y="28" textAnchor="middle" fill="currentColor" fontSize="13" fontWeight="700" fontFamily="serif">Two parallel tracks · each with its own ladder</text>
+
+      {/* PM Track (left column) */}
+      <rect x="30" y="50" width="300" height="360" rx="12" fill="#004030" opacity="0.08" stroke="#004030" strokeWidth="1.5"/>
+      <text x="180" y="78" textAnchor="middle" fill="currentColor" fontSize="16" fontWeight="800" fontFamily="serif">PM Track</text>
+      <text x="180" y="96" textAnchor="middle" fill="currentColor" fontSize="10" fontStyle="italic" opacity="0.7">"P" can mean…</text>
+
+      {/* PM 4 flavors row */}
+      {[
+        { x: 50, label: "Product", sub: "(tech)" },
+        { x: 122, label: "Program", sub: "(MKT/Sales)" },
+        { x: 198, label: "Procure-", sub: "ment" },
+        { x: 270, label: "Production", sub: "(mfg)" }
+      ].map((f, i) => (
+        <g key={i}>
+          <rect x={f.x - 32} y="108" width="64" height="40" rx="6" fill="#D8C3A5" opacity="0.55"/>
+          <text x={f.x} y="125" textAnchor="middle" fill="#004030" fontSize="9.5" fontWeight="700">{f.label}</text>
+          <text x={f.x} y="138" textAnchor="middle" fill="#004030" fontSize="8" opacity="0.85">{f.sub}</text>
+        </g>
+      ))}
+
+      {/* PM ladder (vertical, right side of PM track) */}
+      {[
+        { y: 175, label: "CPO", sub: "C-level peak", isTop: true },
+        { y: 215, label: "PM Director", sub: "" },
+        { y: 255, label: "Group PM", sub: "" },
+        { y: 295, label: "Senior PM", sub: "" },
+        { y: 335, label: "Junior PM / PM Specialist", sub: "(entry)" }
+      ].map((rung, i) => (
+        <g key={i}>
+          <rect x="50" y={rung.y - 14} width="260" height="28" rx="5" fill={rung.isTop ? "#004030" : "#fff"} stroke="#004030" strokeWidth="1.2" opacity={rung.isTop ? 1 : 0.85}/>
+          <text x="180" y={rung.y + 4} textAnchor="middle" fill={rung.isTop ? "#D8C3A5" : "#004030"} fontSize={rung.isTop ? "12" : "11"} fontWeight={rung.isTop ? "800" : "600"}>
+            {rung.label}{rung.sub ? ` · ${rung.sub}` : ''}
+          </text>
+        </g>
+      ))}
+      <text x="180" y="400" textAnchor="middle" fill="currentColor" fontSize="10" fontStyle="italic" opacity="0.7">Strategy: what to build &amp; why</text>
+
+      {/* PjM Track (right column) */}
+      <rect x="370" y="50" width="300" height="360" rx="12" fill="#D8C3A5" opacity="0.18" stroke="#D8C3A5" strokeWidth="1.5"/>
+      <text x="520" y="78" textAnchor="middle" fill="currentColor" fontSize="16" fontWeight="800" fontFamily="serif">PjM Track</text>
+      <text x="520" y="96" textAnchor="middle" fill="currentColor" fontSize="10" fontStyle="italic" opacity="0.7">Project execution focus</text>
+
+      {/* PjM common settings */}
+      {[
+        { x: 410, label: "Tech /", sub: "Engineering" },
+        { x: 482, label: "Manufacturing", sub: "" },
+        { x: 558, label: "Construction", sub: "" },
+        { x: 624, label: "Consulting", sub: "" }
+      ].map((f, i) => (
+        <g key={i}>
+          <rect x={f.x - 32} y="108" width="64" height="40" rx="6" fill="#004030" opacity="0.45"/>
+          <text x={f.x} y="125" textAnchor="middle" fill="#D8C3A5" fontSize="9.5" fontWeight="700">{f.label}</text>
+          <text x={f.x} y="138" textAnchor="middle" fill="#D8C3A5" fontSize="8" opacity="0.95">{f.sub}</text>
+        </g>
+      ))}
+
+      {/* PjM ladder */}
+      {[
+        { y: 175, label: "PMO Director", sub: "C-suite-adjacent", isTop: true },
+        { y: 215, label: "Senior PjM", sub: "" },
+        { y: 255, label: "PjM", sub: "" },
+        { y: 295, label: "Junior PjM", sub: "" },
+        { y: 335, label: "PCC · Coordination & Control", sub: "(entry)" }
+      ].map((rung, i) => (
+        <g key={i}>
+          <rect x="390" y={rung.y - 14} width="260" height="28" rx="5" fill={rung.isTop ? "#004030" : "#fff"} stroke="#004030" strokeWidth="1.2" opacity={rung.isTop ? 1 : 0.85}/>
+          <text x="520" y={rung.y + 4} textAnchor="middle" fill={rung.isTop ? "#D8C3A5" : "#004030"} fontSize={rung.isTop ? "12" : "11"} fontWeight={rung.isTop ? "800" : "600"}>
+            {rung.label}{rung.sub ? ` · ${rung.sub}` : ''}
+          </text>
+        </g>
+      ))}
+      <text x="520" y="400" textAnchor="middle" fill="currentColor" fontSize="10" fontStyle="italic" opacity="0.7">Execution: how &amp; when to deliver</text>
+
+      {/* Footer caption */}
+      <text x="350" y="430" textAnchor="middle" fill="currentColor" fontSize="11" fontStyle="italic">Substance over title — read the JD, map your K/S/A.</text>
+    </svg>
+  );
+
+  // ============== SVG 5: AI 時代生態（M5）==============
+  const svgEcosystem = () => (
+    <svg viewBox="0 0 700 420" className="w-full max-w-2xl h-auto" xmlns="http://www.w3.org/2000/svg">
+      {/* Parent company (top) */}
+      <rect x="240" y="20" width="220" height="56" rx="10" fill="#004030"/>
+      <text x="350" y="44" textAnchor="middle" fill="#D8C3A5" fontSize="13" fontWeight="800" fontFamily="serif">Simplo · 新普 (6121)</text>
+      <text x="350" y="62" textAnchor="middle" fill="#D8C3A5" fontSize="10" opacity="0.85">World's largest NB battery module supplier</text>
+
+      {/* Vertical link parent → subsidiary */}
+      <line x1="350" y1="76" x2="350" y2="108" stroke="currentColor" strokeWidth="2" opacity="0.5"/>
+      <text x="358" y="96" fill="currentColor" fontSize="10" fontStyle="italic" opacity="0.7">subsidiary (est. 2020)</text>
+
+      {/* AES-KY centerpiece */}
+      <rect x="220" y="108" width="260" height="74" rx="12" fill="#D8C3A5"/>
+      <text x="350" y="138" textAnchor="middle" fill="#004030" fontSize="22" fontWeight="900" fontFamily="serif">AES-KY</text>
+      <text x="350" y="158" textAnchor="middle" fill="#004030" fontSize="12" fontWeight="700">TWSE: 6781 · Stock ~ NT$1,200</text>
+      <text x="350" y="174" textAnchor="middle" fill="#004030" fontSize="10">High-power lithium-battery modules</text>
+
+      {/* Twin engines split */}
+      <line x1="290" y1="182" x2="170" y2="220" stroke="currentColor" strokeWidth="2" opacity="0.5"/>
+      <line x1="410" y1="182" x2="530" y2="220" stroke="currentColor" strokeWidth="2" opacity="0.5"/>
+
+      {/* LEV engine (left) */}
+      <rect x="50" y="220" width="240" height="100" rx="10" fill="#D8C3A5" opacity="0.55"/>
+      <text x="170" y="246" textAnchor="middle" fill="#004030" fontSize="15" fontWeight="800">① LEV</text>
+      <text x="170" y="264" textAnchor="middle" fill="#004030" fontSize="11">Light Electric Vehicles</text>
+      <text x="170" y="282" textAnchor="middle" fill="#004030" fontSize="10">E-bike · E-scooter</text>
+      <text x="170" y="302" textAnchor="middle" fill="#004030" fontSize="9" fontStyle="italic">Customers: Merida, Giant…</text>
+
+      {/* BBU engine (right) */}
+      <rect x="410" y="220" width="240" height="100" rx="10" fill="#004030"/>
+      <text x="530" y="246" textAnchor="middle" fill="#D8C3A5" fontSize="15" fontWeight="800">② BBU</text>
+      <text x="530" y="264" textAnchor="middle" fill="#D8C3A5" fontSize="11">Battery Backup Unit</text>
+      <text x="530" y="282" textAnchor="middle" fill="#D8C3A5" fontSize="10">Server-rack lithium backup</text>
+      <text x="530" y="302" textAnchor="middle" fill="#D8C3A5" fontSize="9" fontStyle="italic" opacity="0.85">~70% of revenue (2025)</text>
+
+      {/* AI Data Center driver (bottom right, pushing BBU upward) */}
+      <ellipse cx="530" cy="370" rx="140" ry="28" fill="#004030" opacity="0.15" stroke="#004030" strokeWidth="1.5"/>
+      <text x="530" y="368" textAnchor="middle" fill="currentColor" fontSize="12" fontWeight="700">AI Data Center Boom</text>
+      <text x="530" y="384" textAnchor="middle" fill="currentColor" fontSize="9" fontStyle="italic">NVIDIA GB200/GB300 → BBU standard</text>
+
+      {/* Driver arrow pointing up to BBU */}
+      <line x1="530" y1="342" x2="530" y2="320" stroke="#004030" strokeWidth="2.5" markerEnd="url(#aesArrow)"/>
+      <defs>
+        <marker id="aesArrow" markerWidth="10" markerHeight="10" refX="5" refY="5" orient="auto">
+          <polygon points="0 0, 10 5, 0 10" fill="#004030"/>
+        </marker>
+      </defs>
+
+      {/* Career lesson banner (bottom left) */}
+      <rect x="40" y="345" width="270" height="55" rx="8" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4,3" opacity="0.6"/>
+      <text x="175" y="365" textAnchor="middle" fill="currentColor" fontSize="10" fontWeight="700">Career Lesson</text>
+      <text x="175" y="382" textAnchor="middle" fill="currentColor" fontSize="9" fontStyle="italic">Capability as root, opportunity as application:</text>
+      <text x="175" y="395" textAnchor="middle" fill="currentColor" fontSize="9" fontStyle="italic">align with structural growth tracks.</text>
+    </svg>
+  );
+
+
+  // ============== Interactive Lab ==============
+  const renderLab = () => (
+    <div className="space-y-8 animate-fade-in">
+      <H2 icon={<IconFlask size={28}/>} number={IDX_LAB}>{t.mlab_title}</H2>
+      <p className="text-base md:text-lg leading-relaxed text-slate-700 dark:text-slate-300">{t.mlab_desc}</p>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <LabKSA t={t} />
+        <LabSalary t={t} />
+        <LabHierarchy t={t} />
+        <LabPath t={t} />
+      </div>
+      <div className="mt-12 flex justify-between items-center pt-8 border-t border-slate-300 dark:border-slate-700">
+        <button onClick={() => setModule(Math.max(0, module-1))}
+          className="px-4 py-2 text-sm font-medium text-[#004030] dark:text-[#D8C3A5] hover:underline">← {t.nav_prev}</button>
+        <button onClick={() => setModule(IDX_RES)}
+          className="px-4 py-2 text-sm font-medium text-[#004030] dark:text-[#D8C3A5] hover:underline">{t.nav_next} →</button>
+      </div>
+    </div>
+  );
+
+  // ============== Resources ==============
+  const renderResources = () => (
+    <div className="space-y-8 animate-fade-in">
+      <H2 icon={<IconGlobe size={28}/>} number={IDX_RES}>{t.mres_title}</H2>
+      <p className="text-base md:text-lg leading-relaxed text-slate-700 dark:text-slate-300">{t.mres_desc}</p>
+      {(t.mres_groups||[]).map((g, gi) => (
+        <div key={gi}>
+          <h3 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-3 border-b border-slate-200 dark:border-slate-700 pb-2">{g.title}</h3>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {g.links.map((l, li) => <LinkCard key={li} {...l} />)}
+          </div>
+        </div>
+      ))}
+      <div className="mt-12 flex justify-between items-center pt-8 border-t border-slate-300 dark:border-slate-700">
+        <button onClick={() => setModule(IDX_LAB)}
+          className="px-4 py-2 text-sm font-medium text-[#004030] dark:text-[#D8C3A5] hover:underline">← {t.nav_prev}</button>
+        <button onClick={() => setModule(IDX_ANA)}
+          className="px-4 py-2 text-sm font-medium text-[#004030] dark:text-[#D8C3A5] hover:underline">{t.nav_next} →</button>
+      </div>
+    </div>
+  );
+
+  // ============== Analytics ==============
+  const renderAnalytics = () => {
+    const totalTime = analytics.time.reduce((a,b)=>a+b,0);
+    const totalClicks = analytics.clicks.reduce((a,b)=>a+b,0);
+    const totalCorrect = analytics.quizCorrect.reduce((a,b)=>a+b,0);
+    const totalAns = analytics.quizTotal.reduce((a,b)=>a+b,0);
+    const overallAcc = totalAns > 0 ? Math.round(totalCorrect/totalAns*100) : 0;
+    const totalRead = analytics.cardsRead.reduce((a,b)=>a+b,0);
+    const totalCards = analytics.cardsTotal.reduce((a,b)=>a+b,0);
+    const cardUsage = totalCards > 0 ? Math.round(totalRead/totalCards*100) : 0;
+
+    const weak = [];
+    for (let i = 1; i <= NUM_LEARN; i++) {
+      if (analytics.quizTotal[i] > 0) {
+        const acc = Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100);
+        if (acc < 75) weak.push({ idx: i, name: modulesList[i].title, acc, wrong: analytics.wrongTopics[i]||[] });
+      }
+    }
+    weak.sort((a,b) => a.acc - b.acc);
+
+    return (
+      <div className="space-y-6 animate-fade-in">
+        <H2 icon={<IconActivity size={28}/>} number={IDX_ANA}>{t.analytics_title}</H2>
+        <p className="text-sm text-slate-500 dark:text-slate-400">{t.analytics_desc}</p>
+
+        {/* 學員資訊表單 */}
+        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700">
+          <h3 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-4">{t.analytics_form_title}</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">{t.analytics_group}</label>
+              <select value={studentInfo.group} onChange={e=>setStudentInfo({...studentInfo, group: e.target.value})}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm">
+                <option value="">{t.analytics_group_select}</option>
+                {t.group_options.map((g,i)=><option key={i} value={g}>{g}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">{t.analytics_dept}</label>
+              <input value={studentInfo.dept} onChange={e=>setStudentInfo({...studentInfo, dept: sanitizeText(e.target.value)})}
+                placeholder={t.analytics_dept_ph}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"/>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">{t.analytics_id}</label>
+              <input value={studentInfo.id} onChange={e=>setStudentInfo({...studentInfo, id: sanitizeStudentId(e.target.value)})}
+                placeholder={t.analytics_id_ph}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"/>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">{t.analytics_name_en}</label>
+              <input value={studentInfo.nameEn} onChange={e=>setStudentInfo({...studentInfo, nameEn: sanitizeName(e.target.value)})}
+                placeholder={t.analytics_name_en_ph}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"/>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">{t.analytics_name_zh}</label>
+              <input value={studentInfo.nameZh} onChange={e=>setStudentInfo({...studentInfo, nameZh: sanitizeName(e.target.value)})}
+                placeholder={t.analytics_name_zh_ph}
+                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 text-sm"/>
+            </div>
+          </div>
+        </div>
+
+        {/* 4 統計卡 */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
+            <p className="text-xs uppercase tracking-wider text-slate-500 mb-1">{t.analytics_total_time}</p>
+            <p className="text-2xl font-black font-serif text-[#004030] dark:text-[#D8C3A5]">{totalTime}<span className="text-sm font-normal ml-1">{t.analytics_sec}</span></p>
+          </div>
+          <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
+            <p className="text-xs uppercase tracking-wider text-slate-500 mb-1">{t.analytics_total_clicks}</p>
+            <p className="text-2xl font-black font-serif text-[#004030] dark:text-[#D8C3A5]">{totalClicks}<span className="text-sm font-normal ml-1">{t.analytics_times}</span></p>
+          </div>
+          <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
+            <p className="text-xs uppercase tracking-wider text-slate-500 mb-1">{t.analytics_overall_acc}</p>
+            <p className="text-2xl font-black font-serif text-[#004030] dark:text-[#D8C3A5]">{overallAcc}<span className="text-sm font-normal ml-1">%</span></p>
+          </div>
+          <div className="bg-white dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
+            <p className="text-xs uppercase tracking-wider text-slate-500 mb-1">{t.analytics_card_usage}</p>
+            <p className="text-2xl font-black font-serif text-[#004030] dark:text-[#D8C3A5]">{cardUsage}<span className="text-sm font-normal ml-1">%</span></p>
+          </div>
+        </div>
+
+        {/* 整體學習進度 */}
+        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700">
+          <h3 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-4">{t.analytics_progress_title}</h3>
+          <div className="space-y-3">
+            {modulesList.slice(1, 1+NUM_LEARN).map((m) => {
+              const visited = (analytics.time[m.id]||0) > 5;
+              const quizDone = (analytics.quizTotal[m.id]||0) > 0;
+              const acc = quizDone ? Math.round(analytics.quizCorrect[m.id]/analytics.quizTotal[m.id]*100) : 0;
+              return (
+                <div key={m.id} onClick={()=>setModule(m.id)}
+                  className="cursor-pointer p-3 bg-slate-50 dark:bg-slate-900/40 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-colors">
+                  <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
+                    <span className="text-sm font-medium flex items-center gap-2">
+                      {m.icon} {m.num}. {m.title}
+                    </span>
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className={`px-2 py-0.5 rounded-full ${visited ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-slate-200 text-slate-500 dark:bg-slate-700'}`}>
+                        {visited ? t.analytics_progress_visited : t.analytics_progress_not_visited}
+                      </span>
+                      {quizDone && <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">{t.analytics_progress_quiz_done} · {acc}%</span>}
+                    </div>
+                  </div>
+                  {quizDone && (
+                    <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                      <div className={`h-full rounded-full ${acc>=75?'bg-green-500':acc>=50?'bg-amber-500':'bg-red-500'}`} style={{width: `${acc}%`}}></div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 弱點分析 */}
+        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700">
+          <h3 className="font-serif font-bold text-lg text-[#004030] dark:text-[#D8C3A5] mb-4">{t.analytics_wp_title}</h3>
+          {totalAns === 0 ? (
+            <p className="text-sm text-slate-600 dark:text-slate-400 flex items-start gap-2 italic">
+              <IconAlertTriangle size={18} className="flex-shrink-0 mt-0.5"/>
+              <span>{t.analytics_wp_no_data}</span>
+            </p>
+          ) : weak.length === 0 ? (
+            <p className="text-sm text-green-700 dark:text-green-400 flex items-center gap-2"><IconCheckCircle size={18}/> {t.analytics_wp_allpass}</p>
+          ) : (
+            <div className="space-y-4">
+              {weak.map((w, i) => (
+                <div key={i} className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg border-l-4 border-amber-500">
+                  <div className="flex justify-between items-center mb-2 flex-wrap gap-2">
+                    <span className="font-bold text-sm">{w.name} · {w.acc}%</span>
+                    <button onClick={()=>setModule(w.idx)}
+                      className="text-xs px-3 py-1 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] rounded-full font-medium">
+                      {t.analytics_wp_goto}
+                    </button>
+                  </div>
+                  {w.wrong.length > 0 && (
+                    <>
+                      <p className="text-xs font-bold text-slate-500 mb-1">{t.analytics_wp_incorrect}</p>
+                      <ul className="text-xs text-slate-600 dark:text-slate-300 space-y-1 ml-4 list-disc">
+                        {w.wrong.map((q, qi) => <li key={qi}>{q}</li>)}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 模組詳細表 */}
+        <div className="bg-white dark:bg-slate-800 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 dark:border-slate-700 text-left">
+                <th className="py-2 pr-2">{t.analytics_module}</th>
+                <th className="py-2 px-2">{t.analytics_time}</th>
+                <th className="py-2 px-2">{t.analytics_clicks}</th>
+                <th className="py-2 px-2">{t.analytics_correct_ans_total}</th>
+                <th className="py-2 px-2">{t.analytics_cards_read_total}</th>
+                <th className="py-2 px-2">{t.analytics_acc}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {modulesList.map((m, i) => {
+                const acc = analytics.quizTotal[i] > 0 ? Math.round(analytics.quizCorrect[i]/analytics.quizTotal[i]*100) : null;
+                return (
+                  <tr key={i} className="border-b border-slate-100 dark:border-slate-700/50">
+                    <td className="py-2 pr-2 text-xs">{m.num}. {m.title}</td>
+                    <td className="py-2 px-2 text-xs">{analytics.time[i]||0}{t.analytics_sec}</td>
+                    <td className="py-2 px-2 text-xs">{analytics.clicks[i]||0}</td>
+                    <td className="py-2 px-2 text-xs">{analytics.quizCorrect[i]||0}/{analytics.quizTotal[i]||0}</td>
+                    <td className="py-2 px-2 text-xs">{analytics.cardsRead[i]||0}/{analytics.cardsTotal[i]||0}</td>
+                    <td className="py-2 px-2 text-xs">{acc===null ? <span className="text-slate-400">{t.analytics_no_data}</span> : `${acc}%`}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* 匯出 / 清除 */}
+        <div className="flex flex-wrap gap-3 items-center">
+          <button onClick={exportCSV} disabled={!formComplete}
+            className="px-6 py-3 bg-[#004030] dark:bg-[#D8C3A5] text-white dark:text-[#004030] font-bold rounded-lg disabled:opacity-40 transition-opacity">
+            📊 {t.analytics_export_csv}
+          </button>
+          {!formComplete && <span className="text-xs text-amber-600 dark:text-amber-400">⚠ {t.analytics_fill_required}</span>}
+          <button onClick={() => {
+            if (confirm(t.analytics_wp_clear_confirm)) {
+              localStorage.removeItem(LS_KEY); localStorage.removeItem(LS_STU);
+              setAnalytics({ time:Array(TOTAL).fill(0), clicks:Array(TOTAL).fill(0), quizCorrect:Array(TOTAL).fill(0), quizTotal:Array(TOTAL).fill(0), cardsRead:Array(TOTAL).fill(0), cardsTotal:Array(TOTAL).fill(0), wrongTopics:{} });
+              setStudentInfo({ group:'', dept:'', id:'', nameEn:'', nameZh:'' });
+            }
+          }} className="px-4 py-2 text-sm bg-red-500/90 text-white rounded-lg hover:bg-red-600 transition-colors ml-auto">
+            {t.analytics_wp_clear}
+          </button>
+        </div>
+        <p className="text-xs text-slate-500 italic">{t.analytics_wp_saved}</p>
+
+        <div className="mt-8 flex justify-between items-center pt-8 border-t border-slate-300 dark:border-slate-700">
+          <button onClick={() => setModule(IDX_RES)}
+            className="px-4 py-2 text-sm font-medium text-[#004030] dark:text-[#D8C3A5] hover:underline">← {t.nav_prev}</button>
+          <button onClick={() => setModule(0)}
+            className="px-4 py-2 text-sm font-medium text-[#004030] dark:text-[#D8C3A5] hover:underline">{t.nav_home} ↑</button>
+        </div>
+      </div>
+    );
+  };
+
+
+  // ============== Return JSX ==============
+  return (
+    <>
+      {/* Header (固定 h-16, z-50) */}
+      <header className="fixed top-0 left-0 right-0 h-16 z-50 bg-[#004030] dark:bg-slate-900 border-b border-[#D8C3A5]/30 flex items-center justify-between px-3 sm:px-4 ui-decoration">
+        {/* Left: Hamburger + Home + Brand */}
+        <div className="flex items-center gap-2 min-w-0">
+          {/* Hamburger */}
+          <div className="relative" ref={menuRef}>
+            <button onClick={(e)=>{ e.stopPropagation(); setMenuOpen(o=>!o); }}
+              className="p-2 text-[#D8C3A5] hover:bg-white/10 rounded-lg transition-colors">
+              {menuOpen ? <IconX size={22}/> : <IconMenu size={22}/>}
+            </button>
+            {menuOpen && (
+              <div className="absolute left-0 top-full mt-2 w-64 max-h-[calc(100vh-5rem)] overflow-y-auto bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 py-2 z-[100]">
+                {modulesList.map((m) => (
+                  <button key={m.id} onClick={()=>{setModule(m.id); setMenuOpen(false);}}
+                    className={`w-full text-left px-4 py-2.5 text-sm flex items-center gap-3 transition-colors ${
+                      module===m.id ? 'bg-[#004030]/10 dark:bg-[#D8C3A5]/10 text-[#004030] dark:text-[#D8C3A5] font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-700'
+                    }`}>
+                    {m.icon} <span className="text-xs font-mono w-4 text-slate-400">{m.num}</span>
+                    <span className="flex-1 truncate">{m.title}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Home */}
+          <button onClick={()=>{setModule(0); window.scrollTo({top:0});}}
+            className="p-2 text-[#D8C3A5] hover:bg-white/10 rounded-lg transition-colors hidden sm:flex">
+            <IconHome size={20}/>
+          </button>
+
+          {/* Brand + Title */}
+          <button onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} className="flex items-baseline gap-2 min-w-0">
+            <span className="text-2xl font-black font-serif text-[#D8C3A5] flex-shrink-0">{t.brand}</span>
+            <span className="text-xs sm:text-sm text-white/70 truncate hidden md:inline">{t.subtitle}</span>
+          </button>
+        </div>
+
+        {/* Right: TTS + Lang + Theme */}
+        <div className="flex items-center gap-1 flex-shrink-0">
+          {ttsState === 'playing'
+            ? <button onClick={()=>handleTTS('pause')} className="p-2 text-[#D8C3A5] hover:bg-white/10 rounded-lg" title="Pause"><IconPause size={18}/></button>
+            : <button onClick={()=>handleTTS('play')} className="p-2 text-[#D8C3A5] hover:bg-white/10 rounded-lg" title={t.audio_read}><IconPlay size={18}/></button>
+          }
+          {ttsState !== 'idle' && (
+            <button onClick={()=>handleTTS('stop')} className="p-2 text-[#D8C3A5] hover:bg-white/10 rounded-lg" title="Stop"><IconSquare size={16}/></button>
+          )}
+          <button onClick={()=>setLang(lang==='zh'?'en':'zh')}
+            className="px-2.5 py-1 text-[#D8C3A5] text-sm font-bold border border-[#D8C3A5]/30 hover:bg-white/10 rounded-md transition-colors">
+            {lang==='zh' ? 'EN' : '中'}
+          </button>
+          <button onClick={()=>setIsDark(!isDark)}
+            className="p-2 text-[#D8C3A5] hover:bg-white/10 rounded-lg transition-colors">
+            {isDark ? <IconSun size={18}/> : <IconMoon size={18}/>}
+          </button>
+        </div>
+      </header>
+
+      {/* Layout: Sidebar + Main */}
+      <div className="flex pt-16 min-h-screen">
+        {/* Sidebar (desktop only) */}
+        <aside className="w-64 hidden md:block border-r border-slate-200 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 sticky top-16 self-start max-h-[calc(100vh-4rem-2rem)] overflow-y-auto">
+          <nav className="py-4 px-2">
+            <p className="px-3 text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{t.nav_modules}</p>
+            {modulesList.map((m) => (
+              <button key={m.id} onClick={()=>setModule(m.id)}
+                className={`w-full text-left px-3 py-2 mb-0.5 rounded-lg text-sm flex items-center gap-2 transition-colors ${
+                  module===m.id ? 'bg-[#004030] text-[#D8C3A5] dark:bg-[#D8C3A5] dark:text-[#004030] font-bold' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'
+                }`}>
+                {m.icon} <span className="text-xs font-mono w-4 opacity-70">{m.num}</span>
+                <span className="flex-1 truncate">{m.title}</span>
+              </button>
+            ))}
+          </nav>
+        </aside>
+
+        {/* Main */}
+        <main className="flex-1 min-w-0 px-4 sm:px-6 md:px-10 py-8 pb-16">
+          <div className="max-w-5xl mx-auto">
+            {renderModule()}
+          </div>
+        </main>
+      </div>
+
+      {/* Footer (h-8) */}
+      <footer className="fixed bottom-0 left-0 right-0 h-8 z-40 bg-[#004030] dark:bg-slate-900 border-t border-[#D8C3A5]/30 flex items-center justify-between px-3 sm:px-4 text-xs text-[#D8C3A5] ui-decoration">
+        <div className="flex items-center gap-3 min-w-0 truncate">
+          <span className="hidden sm:inline">{dict.zh.date}</span>
+          <span className="truncate">© {dict.zh.copyright}</span>
+        </div>
+        <div className="flex items-center gap-3 flex-shrink-0">
+          <a href={dict.zh.architect_url} target="_blank" rel="noopener noreferrer" className="hover:underline truncate hidden sm:inline">
+            {dict.zh.architect_label} {dict.zh.architect_name}
+          </a>
+          <button onClick={()=>window.scrollTo({top:0,behavior:'smooth'})} className="hover:underline flex items-center gap-1">
+            <IconChevronUp size={12}/> Top
+          </button>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
